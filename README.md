@@ -26,6 +26,7 @@ Visitors need internet access to `cdn.jsdelivr.net` (three.js 0.170.0) and Googl
 
 - Overview: drag to turn, scroll or pinch to zoom, pick a room label to step inside
 - Walk: drag to look, W A S D or arrow keys to move, or tap the floor
+- Phones and tablets: push the stick at the bottom left to walk, drag anywhere else to look
 - Tour, Day / Evening, As filmed / Black and white: buttons at the top right
 - Link straight to a room with a hash, for example `/#lobby`, `/#reception`, `/#theatre`
 

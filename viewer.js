@@ -192,7 +192,7 @@ async function main(){
   const setCam=(P,y,t)=>{ cam.position.copy(P); cam.rotation.set(t,y,0,'YXZ'); };
   const face=(x,z,X,Z)=>Math.atan2(-(X-x),-(Z-z)), wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const title=(a,b)=>{ $('rn').textContent=a; $('rd').textContent=b };
-  const press=()=>{ $('m-over').ariaPressed=String(mode==='over'); $('m-walk').ariaPressed=String(mode==='walk'&&!tour); $('m-tour').ariaPressed=String(!!tour) };
+  const press=()=>{ $('m-over').ariaPressed=String(mode==='over'); $('m-walk').ariaPressed=String(mode==='walk'&&!tour); $('m-tour').ariaPressed=String(!!tour); document.body.classList.toggle('walking',mode==='walk'); if(mode!=='walk'&&jid!==null) jend() };
   const inR=(q,x,z)=>q&&x>q[0]&&x<q[2]&&z>q[1]&&z<q[3], roomAt=(x,z)=>ROOMS.find(r=>r[0]!=='passage'&&(inR(r[2],x,z)||inR(r[5],x,z)))||ROOMS.find(r=>r[0]==='passage'&&inR(r[2],x,z));
   function mark(r){ if(r===roomNow) return; roomNow=r; document.querySelectorAll('#rooms button').forEach(b=>{ const on=!!r&&b.dataset.r===r[0]; b.setAttribute('aria-current',on); if(on){ const n=$('rooms'); n.scrollTo({left:b.offsetLeft-n.clientWidth/2+b.offsetWidth/2,behavior:still?'auto':'smooth'}) } }); if(mode==='walk'&&r) title(r[1],r[3]) }
   function flyTo(P,y,t,ms,done){ const a={p:cam.position.clone(),y:cam.rotation.y,t:cam.rotation.x,f:cam.fov}; if(still||ms===0){ fly=null; setCam(P,y,t); done(); dirty=1; return } fly={a,b:{p:P,y:a.y+wrap(y-a.y),t},t0:performance.now(),ms,done}; dirty=1 }
@@ -219,6 +219,13 @@ async function main(){
   addEventListener('keydown',e=>{ if(e.metaKey||e.ctrlKey||$('dlg').open||(e.target.closest&&e.target.closest('#rooms')&&e.code.startsWith('Arrow'))) return; const m=KM[e.code]; if(!m) return; if(mode==='over'){ if(e.code.startsWith('Arrow')||e.code==='KeyW') { const r=ROOMS[2]; if(e.code==='KeyW') toRoom(r); else { orb.a+=(m==='tl')*.08-(m==='tr')*.08; orb.e=Math.min(1.5,Math.max(.32,orb.e+(m==='f')*.06-(m==='b')*.06)) } dirty=1; e.preventDefault() } return } if(tour||path) stop(); keys[m]=1; dirty=1; e.preventDefault() });
   addEventListener('keyup',e=>{ const m=KM[e.code]; if(m) keys[m]=0 }); addEventListener('blur',()=>{ for(const k in keys) keys[k]=0 });
   function move(sx,fw){ const c=Math.cos(yaw),n=Math.sin(yaw),dx=c*sx-n*fw,dz=-n*sx-c*fw,N=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.05)); for(let i=0;i<N;i++){ const X=p.x+dx/N,Z=p.z+dz/N; if(free(X,Z)){p.x=X;p.z=Z} else if(free(X,p.z)) p.x=X; else if(free(p.x,Z)) p.z=Z; else break } }
+
+  // ---- thumb stick for touch screens: push to walk, further is faster; the other thumb drags the view
+  const joy={x:0,y:0}, jo=$('joy'), kn=$('knob'); let jid=null; const touch=()=>document.body.classList.add('touch'); if(matchMedia('(pointer:coarse)').matches) touch(); addEventListener('pointerdown',e=>{ if(e.pointerType==='touch') touch() },true);
+  const jend=()=>{ jid=null; joy.x=joy.y=0; kn.style.transform=''; jo.classList.remove('on'); dirty=1 };
+  const jmove=e=>{ const b=jo.getBoundingClientRect(),R=b.width/2-22; let x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2; const l=Math.hypot(x,y),k=Math.min(l,R)/(l||1); x*=k; y*=k; kn.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; const m=Math.min(l,R)/R, g=m<.12?0:((m-.12)/.88)**1.4/(m||1); joy.x=x/R*g; joy.y=-y/R*g; dirty=1 };
+  jo.addEventListener('pointerdown',e=>{ if(jid!==null||mode!=='walk'||fly) return; e.preventDefault(); jid=e.pointerId; jo.setPointerCapture(jid); if(tour||path) stop(); jo.classList.add('on','used'); jmove(e) });
+  jo.addEventListener('pointermove',e=>{ if(e.pointerId===jid) jmove(e) }); for(const t of ['pointerup','pointercancel','lostpointercapture']) jo.addEventListener(t,e=>{ if(e.pointerId===jid) jend() }); jo.addEventListener('contextmenu',e=>e.preventDefault()); addEventListener('blur',jend);
 
   // ---- panels
   $('rooms').innerHTML=ROOMS.map(r=>`<button data-r="${r[0]}">${r[1]}</button>`).join(''); $('rooms').onclick=e=>{ const b=e.target.closest('button'); if(b) toRoom(ROOMS.find(r=>r[0]===b.dataset.r)) };
@@ -256,7 +263,7 @@ async function main(){
   const EX={d:1.75,e:1.75,o:1.6};
   let last=performance.now(),slow=0,lastDay=-1; function tick(now){ const raw=(now-last)/1000, dt=Math.min(.05,raw); last=now; let live=0; const d=U.uDay.value; if(Math.abs(d-dayT)>.002){ U.uDay.value=d+(dayT-d)*Math.min(1,dt*3); live=1 } else if(d!==dayT){ U.uDay.value=dayT; live=1 } if(lastDay!==U.uDay.value){ lastDay=U.uDay.value; if(U.uDay.value===dayT) stale() }
     if(fly){ live=1; const t=Math.min(1,(now-fly.t0)/fly.ms),e=t<.5?4*t*t*t:1-(-2*t+2)**3/2,{a,b}=fly; setCam(new THREE.Vector3().lerpVectors(a.p,b.p,e),a.y+(b.y-a.y)*e,a.t+(b.t-a.t)*e); const tf=mode==='over'?38:portrait()?74:62; cam.fov=a.f+(tf-a.f)*e; if(t>=1){ const f=fly.done; fly=null; f() } }
-    else { if(mode==='walk'){ const f=(keys.f?1:0)-(keys.b?1:0),r=(keys.r?1:0)-(keys.l?1:0),t=(keys.tl?1:0)-(keys.tr?1:0); if(f||r||t){ live=1; yaw+=t*dt*1.7; if(f||r){ const m=2.4*dt/Math.hypot(f,r); move(r*m,f*m) } }
+    else { if(mode==='walk'){ const f=(keys.f?1:0)-(keys.b?1:0),r=(keys.r?1:0)-(keys.l?1:0),t=(keys.tl?1:0)-(keys.tr?1:0); if(f||r||t){ live=1; yaw+=t*dt*1.7; if(f||r){ const m=2.4*dt/Math.hypot(f,r); move(r*m,f*m) } } if(joy.x||joy.y){ live=1; move(joy.x*2.7*dt,joy.y*2.7*dt) }
         if(path){ live=1; const {w}=path; let go=path.v*dt; while(go>0&&path.i<w.length){ const [X,Z]=w[path.i],l=Math.hypot(X-p.x,Z-p.z); if(l<=go){ p.x=X;p.z=Z;path.i++;go-=l } else { p.x+=(X-p.x)/l*go;p.z+=(Z-p.z)/l*go;go=0 } }
           const end=path.i>=w.length; let ty=null; if(!end){ let ax=p.x,az=p.z,rem=1.6; for(let i=path.i;i<w.length&&rem>0;i++){ const l=Math.hypot(w[i][0]-ax,w[i][1]-az),q=Math.min(1,rem/(l||1)); ax+=(w[i][0]-ax)*q; az+=(w[i][1]-az)*q; rem-=l } if(Math.hypot(ax-p.x,az-p.z)>.25) ty=face(p.x,p.z,ax,az) } else ty=path.endYaw;
           if(ty!==null&&!path.free){ const d=wrap(ty-yaw); yaw+=Math.sign(d)*Math.min(Math.abs(d),Math.abs(d)*dt*3.2+dt*.05); pitch+=(-.09-pitch)*Math.min(1,dt*2) } if(end&&(ty===null||path.free||Math.abs(wrap(ty-yaw))<.015)){ const f=path.done; path=null; f&&f() } }
