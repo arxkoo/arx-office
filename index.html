@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARx Office 2027</title>
+<meta name="description" content="Interactive 3D walkthrough of the ARx Office 2027 floor.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--k:#0b0b0c;--w:#f6f6f4;--m:#a9a9a6;--l:#ffffff2e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#d9d9d6}
+body{font:500 16px/1.4 "Chakra Petch",ui-sans-serif,system-ui,sans-serif;color:var(--w);-webkit-font-smoothing:antialiased}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-3px}
+canvas#c.drag{cursor:grabbing}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,canvas:focus-visible{outline:2px solid #fff;outline-offset:-3px;box-shadow:inset 0 0 0 4px #000}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c" tabindex="0" aria-label="3D model of the office. Drag to look, use W A S D or arrow keys to walk."></canvas>
+<style>
+.bar{position:fixed;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px;pointer-events:none}
+.bar>*{pointer-events:auto}
+#head{background:var(--k);padding:12px 18px 13px;max-width:330px}
+#head h1{font-size:15px;font-weight:600;margin:0;color:var(--m);line-height:1.3}
+#head h2{font-size:27px;font-weight:700;line-height:1.08;margin:3px 0 4px}
+#head p{margin:0;font-size:14px;color:#d2d2cf}
+#sets{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.seg{display:flex;background:var(--k)}
+.seg button{font-size:15px;color:var(--m);white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--w);color:var(--k);font-weight:600}
+@media(hover:hover){.seg button:hover:not([aria-pressed=true]){color:var(--w)}}
+</style>
+<div class="bar"><div id="head"><h1>ARx Office 2027</h1><h2 id="rn">Whole floor</h2><p id="rd">Drag to turn, scroll or pinch to zoom, pick a room to step inside.</p></div>
+<div id="sets">
+<div class="seg" role="group" aria-label="View"><button id="m-over" aria-pressed="true">Overview</button><button id="m-walk" aria-pressed="false">Walk</button><button id="m-tour" aria-pressed="false">Tour</button></div>
+<div class="seg" role="group" aria-label="Light"><button id="l-day" aria-pressed="true">Day</button><button id="l-eve" aria-pressed="false">Evening</button></div>
+<div class="seg" role="group" aria-label="Finishes"><button id="f-film" aria-pressed="true">As filmed</button><button id="f-mono" aria-pressed="false">Black and white</button></div>
+</div></div>
+<style>
+#labels button{position:fixed;left:0;top:0;min-height:32px;padding:3px 9px;font-size:14px;font-weight:600;line-height:1.2;background:var(--k);color:var(--w);white-space:nowrap;will-change:transform}
+#labels button::after{content:"";position:absolute;inset:-7px 0}
+#labels button:hover{background:var(--w);color:var(--k)}
+#low{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:flex-end;gap:12px;padding:16px;pointer-events:none}
+#low>*{pointer-events:auto}
+#rooms{flex:1;display:flex;background:var(--k);overflow-x:auto;scrollbar-width:thin;scrollbar-color:#555 transparent}
+#rooms button{flex:none;font-size:15px;color:var(--m);height:48px;white-space:nowrap}
+#rooms button[aria-current=true]{color:var(--k);background:var(--w);font-weight:600}
+@media(hover:hover){#rooms button:hover:not([aria-current=true]){color:var(--w)}}
+#side{flex:none;width:232px;background:var(--k);display:flex;flex-direction:column}
+#map{width:100%;aspect-ratio:42.5/34;display:block;padding:10px;cursor:pointer;touch-action:manipulation}
+#about{font-size:14px;color:var(--m);text-align:start;border-top:1px solid var(--l)}
+dialog{background:var(--k);color:var(--w);border:0;padding:24px;max-width:560px;width:calc(100% - 32px);max-height:calc(100% - 32px);overflow:auto}
+dialog::backdrop{background:#0009}
+dialog h2{font-size:27px;line-height:1.1;margin:0 0 10px}dialog h3{font-size:17px;margin:18px 0 4px}dialog p,dialog li{font-family:ui-sans-serif,system-ui,sans-serif;font-weight:400;font-size:15.5px;line-height:1.5;margin:0 0 6px;color:#dededb}dialog ul{margin:0;padding-inline-start:18px}
+dialog .x{background:var(--w);color:var(--k);font-weight:600;margin-top:18px}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#d9d9d6;color:var(--k);transition:opacity .6s;text-align:center;padding:24px}
+#load b{font-size:44px;line-height:1.05;font-weight:700}#load div{width:min(320px,70vw);height:4px;background:#0b0b0c26}#load i{display:block;height:100%;width:0;background:var(--k)}
+#load.off{opacity:0;pointer-events:none}
+@media(max-width:760px){.bar{flex-direction:column;padding:0;gap:0}#head{max-width:none;width:100%;padding:10px 14px}#head h1{font-size:13px}#head h2{font-size:22px;margin:0}#head p{font-size:13px}
+#sets{gap:6px;padding:8px 8px 0;justify-content:flex-start}.seg button{padding:0 11px;font-size:14px}#low{padding:0;gap:0;flex-direction:column;align-items:stretch}#rooms{flex:none;width:100%}#side{width:132px;margin:0 0 8px 8px;order:-1}#map{padding:7px}#about{font-size:13px;padding:0 9px}#labels button{font-size:13px;min-height:26px;padding:2px 6px}}
+@media(max-height:520px){#side{display:none}#head p{display:none}}
+</style>
+<div id="labels"></div>
+<div id="low"><nav id="rooms" aria-label="Rooms"></nav><div id="side"><svg id="map" viewBox="-.6 -.6 43.7 35.2" role="img" aria-label="Floor plan with your position"></svg><button id="about">What is measured</button></div></div>
+<dialog id="dlg"><h2>What is measured and what is estimated</h2>
+<h3>From the videos</h3><ul><li>Room layout, partitions, doors and furniture. The camera path was tracked through the walkthrough clips and the floor was projected flat to measure walls and desks.</li><li>Finishes: plank floor, black-framed glass, the curved panel wall, cove lighting, carpet and joinery.</li><li>December walkthrough: marble lift lobby, terrace, timber entrance lobby and corridor, pantry room, utility room, washrooms, AHU room, electrical room and staircase 1, with their doors, fittings and signs.</li></ul>
+<h3>From the approved building plan</h3><ul><li>Outline, 8.50 m column grid, lifts, staircases, washrooms, plant rooms, terrace and the hose-reel cupboards.</li><li>Level 8 at 40.80 m, 3.95 m floor to floor.</li></ul>
+<h3>From your pictures</h3><ul><li>The reception sign is the ARx logo file, lit as in the approved render. Its width is set at 2.9 m to match the picture.</li><li>The theatre room replaces the store: screen wall, posters, speakers, console, projector, dark panels, carpet and warm light strips. Their sizes are read from the picture, not from a drawing.</li></ul>
+<h3>Estimated</h3><ul><li>Room sizes read from video, so allow roughly 0.3 m either way. Areas filmed only in passing, such as the end offices, allow more.</li><li>Finished ceiling at 2.70 m, scaled from the footage.</li><li>The back of the old store, the dark glass room beside the entrance, the riser cupboards, staircase 2 and its terrace were not filmed inside.</li><li>Lamp positions, light levels and the view outside.</li><li>Plants, books, artwork, screens, mugs and other small items are illustrative dressing, not a record of what is there.</li></ul>
+<p style="margin-top:14px">The picture sharpens for about a second whenever you stop moving. </p><p>Use it to judge look and layout. Measure on site before ordering anything.</p>
+<button class="x" id="dx">Close</button></dialog>
+<div id="load"><b>ARx Office 2027</b><span id="lt">Loading the model</span><div><i id="lb"></i></div></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module" src="./viewer.js"></script>
+</body></html>
