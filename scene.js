@@ -56,8 +56,8 @@ export function roundRect([x0,z0,x1,z1], r, n=8) {
 export const inPoly = (x,z,P) => { let c=false; for (let i=0,j=P.length-1;i<P.length;j=i++){ const [a,b]=P[i],[d,e]=P[j]; if ((b>z)!==(e>z) && x<(d-a)*(z-b)/(e-b)+a) c=!c } return c };
 
 export function build() {
-  const Q=[], glass=[], solids=[], lamps=[], signs=[];
-  let T=[0,0,1,0], G=0, SEED=7, CLAMP=null;                       // current placement: x,z,cos,sin; group: 0 room, 1 ceiling, 2 wall cap
+  const Q=[], glass=[], solids=[], lamps=[], signs=[], parts=[], switches=[];
+  let T=[0,0,1,0], G=0, SEED=7, CLAMP=null, PT=0, VL=0;                       // current placement: x,z,cos,sin; group: 0 room, 1 ceiling, 2 wall cap
   const rnd=()=>(SEED=(SEED*16807)%2147483647)/2147483647;
   const W=([x,y,z])=>[T[0]+x*T[2]+z*T[3], y, T[1]-x*T[3]+z*T[2]];
   const D=([x,y,z])=>[x*T[2]+z*T[3], y, -x*T[3]+z*T[2]];
@@ -70,10 +70,12 @@ export function build() {
     const w=Math.max(len(sub(b,a)),len(sub(c,d))), h=Math.max(len(sub(d,a)),len(sub(c,b)));
     const g=cross(sub(b,a),sub(d,a)), g2=cross(sub(c,b),sub(d,c)); let fl=0;
     if (dot([g[0]+g2[0],g[1]+g2[1],g[2]+g2[2]],n)<0) { [b,d]=[d,b]; fl=1; if(ns) ns=[ns[0],ns[3],ns[2],ns[1]] }
-    const L=fl?h:w, M=fl?w:h; const lm=G===0&&!ns&&w>=.34&&h>=.34&&m!=='blind'&&m!=='mesh'&&len([a[0]-b[0]+c[0]-d[0],a[1]-b[1]+c[1]-d[1],a[2]-b[2]+c[2]-d[2]])<1e-4;
+    const L=fl?h:w, M=fl?w:h; const lm=!VL&&G===0&&!ns&&w>=.34&&h>=.34&&m!=='blind'&&m!=='mesh'&&len([a[0]-b[0]+c[0]-d[0],a[1]-b[1]+c[1]-d[1],a[2]-b[2]+c[2]-d[2]])<1e-4;
     const nu=lm?1:Math.max(1,Math.min(60,Math.ceil(L/step-1e-4))), nv=lm?1:Math.max(1,Math.min(60,Math.ceil(M/step-1e-4)));
-    Q.push({m:MAT.indexOf(m),a,b,c,d,n,ns,nu,nv,g:G,w,h,fl,bv,lm,k:Q.length});
+    const pt=PT&&parts[PT-1]; Q.push({m:MAT.indexOf(m),a,b,c,d,n,ns,nu,nv,g:G,w,h,fl,bv,lm,k:Q.length,p:PT,bp:pt&&!pt.mo&&dot(n,pt.f)<.5?1:0});
   }
+  // a part that moves: hinge at local hx,hz. a = turn from the modelled pose to the other one, o.mo = modelled open, o.s = slide instead of a turn, o.e = free end
+  function part(k,hx,hz,a,f,o={}) { const h=W([hx,0,hz]), e=o.e?W([o.e[0],0,o.e[1]]):h; parts.push({k,h:[h[0],h[2]],a,s:o.s?D([o.s[0],0,o.s[1]]):[0,0,0],mo:o.mo?1:0,f:D(o.fd||[0,0,1]),e:[e[0],e[2]]}); PT=parts.length; f(); PT=0 }
   // box centred on cx,cz; o.s step, o.k skip faces (t,b), o.nc no collision
   function box(cx,y,cz,w,h,d,m,o={}) {
     const x0=cx-w/2,x1=cx+w/2,z0=cz-d/2,z1=cz+d/2,y1=y+h,s=o.s, k=o.k||'';
@@ -84,7 +86,8 @@ export function build() {
     F('e',[x1,y,z0],[x1,y,z1],[x1,y1,z1],[x1,y1,z0],[1,0,0]); F('w',[x0,y,z0],[x0,y,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0]);
     if (!o.nc) solid(cx,cz,w,d,y,y1);
   }
-  function solid(cx,cz,w,d,y,y1){ if (y<1.7&&y1>.12){ const c=W([cx,0,cz]); solids.push([c[0],c[2],w/2,d/2,T[2],T[3]]) } }
+  function solid(cx,cz,w,d,y,y1){ if (y<1.7&&y1>.12){ const c=W([cx,0,cz]); solids.push([c[0],c[2],w/2,d/2,T[2],T[3],PT,0]) } }
+  const shut=(cx,cz,w,d)=>{ solid(cx,cz,w,d,0,2); solids.at(-1)[7]=1 };   // blocks the way only while its door is closed
   const inner=(p,r)=>[Math.min(r[2],Math.max(r[0],p[0])),Math.min(r[3],Math.max(r[1],p[1]))];
   function prism(P,y,y1,m,o={}) {                      // extruded convex polygon
     let cx=0,cz=0; for(const p of P){cx+=p[0]/P.length;cz+=p[1]/P.length}
@@ -146,7 +149,7 @@ export function build() {
       if(!o.ns&&y===0) { box(0,0,t/2+.006,L,.08,.012,'trim',{nc:1,k:'r'}); box(0,0,-t/2-.006,L,.08,.012,'trim',{nc:1,k:'f'}) }
       if(y1>=H){ const g=G; G=2; quad('skirt',[-L/2,H,-t/2],[L/2,H,-t/2],[L/2,H,t/2],[-L/2,H,t/2],[0,1,0],9); G=g } }) }
   const GH=2.4;
-  function pane(l,y,h,x=0,z=0){ const a=W([x-l/2,y,z]),b=W([x+l/2,y,z]); glass.push([a[0],a[2],b[0],b[2],y,y+h]) }
+  function pane(l,y,h,x=0,z=0){ const a=W([x-l/2,y,z]),b=W([x+l/2,y,z]); glass.push([a[0],a[2],b[0],b[2],y,y+h,PT]) }
   function glazed(x1,z1,x2,z2,n){ along(x1,z1,x2,z2,l=>{ n=n||Math.max(1,Math.round(l/1.0));
       box(0,0,0,l,.06,.07,'frame',{nc:1,s:1}); box(0,GH-.06,0,l,.06,.07,'frame',{nc:1,s:1});
       for(let i=0;i<=n;i++) box(-l/2+.025+(l-.05)*i/n,.06,0,.05,GH-.12,.07,'frame',{nc:1,s:1,k:'tb'});
@@ -154,8 +157,8 @@ export function build() {
   function head(x1,z1,x2,z2,m='wall'){ wall(x1,z1,x2,z2,m,{y:GH,ext:0}) }
   function gdoor(hx,hz,ex,ez,sw=1.35){                 // open glass leaf hinged at h, closing to e
     along(hx,hz,ex,ez,l=>{ box(0,GH-.06,0,l,.06,.07,'frame',{nc:1,s:1});
-      at(-l/2+.03,0,sw,()=>{ const w=l-.07; pane(w,.02,GH-.1,w/2,0); box(w/2,.01,0,w,.05,.03,'chrome',{nc:1,s:1});
-        for(const z of [-.05,.05]){ box(w-.1,.75,z,.035,1.15,.02,'frame',{nc:1,s:1}); } box(w-.1,.75,0,.035,.035,.1,'frame',{nc:1,s:1}); box(w-.1,1.865,0,.035,.035,.1,'frame',{nc:1,s:1}); }) }) }
+      at(-l/2+.03,0,sw,()=>part('door',0,0,-sw,()=>{ const w=l-.07; shut(w/2,0,w,.05); pane(w,.02,GH-.1,w/2,0); box(w/2,.01,0,w,.05,.03,'chrome',{nc:1,s:1});
+        for(const z of [-.05,.05]){ box(w-.1,.75,z,.035,1.15,.02,'frame',{nc:1,s:1}); } box(w-.1,.75,0,.035,.035,.1,'frame',{nc:1,s:1}); box(w-.1,1.865,0,.035,.035,.1,'frame',{nc:1,s:1}); },{mo:1,e:[l-.07,0]})) }) }
   function sdoor(x,z,a,w=.9,sign){ at(x,z,a,()=>{ box(0,0,.02,w+.1,2.15,.03,'trim',{nc:1,s:.6}); box(0,.01,.04,w,2.1,.03,'door',{nc:1,s:.5}); box(w/2-.09,1.0,.08,.12,.025,.05,'chrome',{nc:1});
       if(sign) box(0,1.5,.06,w*.62,.12,.01,'red',{nc:1}) }) }
   const disc=(x,y,z,r,m)=>{ const P=k=>[x+r*Math.cos(k*.3927),y,z+r*Math.sin(k*.3927)]; for(let k=0;k<16;k+=2) quad(m,[x,y,z],P(k),P(k+1),P(k+2),[0,-1,0],9) };
@@ -190,7 +193,7 @@ export function build() {
 
   // ---------------------------------------------------------------- building core: plan sheet "fifth - eighth floor", finishes and fittings from the December walkthrough
   const DH=2.1, WD='lobbyWood', TL='wtile', MB='marble', EX='ext';
-  const sign=(k,y,z,w,h,x=0)=>{ const p=W([x,y,z]); signs.push([k,...p,w,h,Math.atan2(T[3],T[2])]) };
+  const sign=(k,y,z,w,h,x=0)=>{ const p=W([x,y,z]); signs.push([k,...p,w,h,Math.atan2(T[3],T[2]),PT]) };
   const pipe=(a,b,r,m,n=14)=>{ if(G===0&&a[0]===b[0]&&a[2]===b[2]&&b[1]>H+.01&&a[1]<H){ pipe(a,[b[0],H,b[2]],r,m,n); G=1; pipe([a[0],H,a[2]],b,r,m,n); G=0; return } if(G===0&&a[1]>H){ G=1; pipe(a,b,r,m,n); G=0; return } const d=sub(b,a),l=len(d),u=d.map(v=>v/l); let s=cross(u,Math.abs(u[1])>.9?[1,0,0]:[0,1,0]); const sl=len(s); s=s.map(v=>v/sl); const v=cross(u,s), N=t=>[0,1,2].map(k=>s[k]*Math.cos(t)+v[k]*Math.sin(t)), P=(p,q)=>p.map((c,k)=>c+q[k]*r); for(let i=0;i<n;i++){ const n0=N(i/n*6.28318),n1=N((i+1)/n*6.28318),nm=N((i+.5)/n*6.28318); quad(m,P(a,n0),P(b,n0),P(b,n1),P(a,n1),nm,.8,[n0,n0,n1,n1]) } };
   const ball=(x,y,z,r,m='chrome')=>soft(x,y-r,z,2*r,2*r,2*r*.8,r*.95,m);
   // wall running towards +x or +z with door openings; f/r faces, o.sk faces with a skirting, o.e whether each end runs into another wall
@@ -202,11 +205,25 @@ export function build() {
   // g.m leaf, g.fr frame, g.hg hinge end 0|1, g.sd swing side +1|-1, g.o opening angle, g.w2 double, g.lv louvre, g.open no leaf
   function door(l,h,t,g) { const fr=g.fr||'creamD', J=g.fr===WD?.012:.055; if(!g.lift){ for(const s of [-1,1]) box(s*(l/2-J/2),0,0,J,h,t+(J>.02?.03:.002),fr,{nc:1,s:.6}); box(0,h-J,0,l-2*J,J,t+(J>.02?.03:.002),fr,{nc:1,s:.6}) }
     if(g.lift){ const D=.24*g.lift; for(const s of [-1,1]) box(s*(l/2-.03),0,D/2,.06,h,.24+t,'liftDoor',{s:.5}); box(0,h-.06,D/2,l-.12,.06,.24+t,'liftDoor',{nc:1,s:.5}); box(0,0,D,l-.12,h-.06,.04,'liftDoor',{s:.5}); box(0,0,D-g.lift*.022,.006,h-.06,.004,'frame',{nc:1,s:9}); box(0,.0,D/2,l-.12,.008,.2,'chrome',{nc:1,s:9}); return }
-    if(g.open) return; const leaf=(L,hg,o,kn=1)=>{ const s=hg?1:-1, sd=g.sd||1; at(s*(l/2-J),sd*(o?t/2-.01:g.in??0),hg?Math.PI+o*sd:-o*sd,()=>{ const w=L; box(w/2,.01,0,w-.006,h-J-.015,.04,g.m,{nc:o?1:0,s:.3}); if(!o) {} 
+    if(g.open) return; const leaf=(L,hg,o,kn=1)=>{ const s=hg?1:-1, sd=g.sd||1; at(s*(l/2-J),sd*(o?t/2-.01:g.in??0),hg?Math.PI+o*sd:-o*sd,()=>part('door',0,0,(o?-1:1)*(hg?1:-1)*(o||1.5)*sd,()=>{ const w=L; box(w/2,.01,0,w-.006,h-J-.015,.04,g.m,{nc:1,s:.3}); shut(w/2,0,w,.05); 
         if(g.lv) for(const z of [-1,1]) { box(w/2,.22,z*.0205,w*.62,.36,.002,'trunk',{nc:1,s:9}); for(let i=0;i<8;i++) box(w/2,.235+i*.043,z*.026,w*.62,.026,.012,g.m,{nc:1,s:9}) }
         if(kn) for(const z of [-1,1]) if(g.lever){ pipe([w-.07,1,z*.02],[w-.07,1,z*.065],.011,'chrome',8); pipe([w-.07,1,z*.06],[w-.19,1,z*.06],.010,'chrome',8); box(w-.07,.94,z*.022,.04,.17,.005,'chrome',{nc:1,s:9}) } else { ball(w-.07,1,z*.06,.028); pipe([w-.07,1,z*.02],[w-.07,1,z*.05],.012,'chrome',8) }
-        for(const [k,y,x,sw,sh,z] of g.sg||[]) sign(k,y,(z||1)*.0235,sw,sh,x??w/2) }) };
-    if(g.w2){ const L=l/2-J; leaf(L,0,g.o0||0,g.kn?.5:0); leaf(L,1,g.o1||0,1); if(!g.o0&&!g.o1) box(0,.01,(g.in??0)+.0205*(g.sd||1),.004,h-J-.02,.003,'grille',{nc:1,s:9}) } else leaf(l-2*J,g.hg||0,g.o||0) }
+        for(const [k,y,x,sw,sh,z] of g.sg||[]) sign(k,y,(z||1)*.0235,sw,sh,x??w/2) },{mo:o?1:0,e:[L,0],fd:[0,0,sd*(hg?-1:1)]})) };
+    if(g.w2){ const L=l/2-J; leaf(L,0,g.o0||0,g.kn?.5:0); leaf(L,1,g.o1||0,1); } else leaf(l-2*J,g.hg||0,g.o||0) }
+  function hose(x,z,a){ at(x,z,a,()=>{ const face=(x,y,z,r,m)=>{ for(let k=0;k<24;k+=2){ const P=k=>[x+r*Math.cos(k*.2618),y+r*Math.sin(k*.2618),z]; quad(m,[x,y,z],P(k),P(k+1),P(k+2),[0,0,1],9) } }; pipe([-.13,0,-.12],[-.13,H,-.12],.038,'red',12); pipe([-.13,1.32,-.12],[.17,1.32,-.12],.02,'red',10);
+    pipe([.17,1.15,-.14],[.17,1.15,-.12],.27,'red',26); pipe([.17,1.15,-.12],[.17,1.15,.02],.215,'black',26); for(const q of [-.08,-.04,0]) pipe([.17,1.15,q-.008],[.17,1.15,q+.008],.226,'chair',26); pipe([.17,1.15,.02],[.17,1.15,.04],.27,'red',26); face(.17,1.15,.041,.27,'red'); face(.17,1.15,.043,.075,'shelfB'); face(.17,1.15,-.141,.27,'red');
+    turn(-.33,.06,[[.06,0],[.075,.02],[.075,.36],[.045,.42],[.025,.43],[.025,.47]],'red',18); bar([-.33,.47,.06],[-.33,.51,.14],.028,'black'); pipe([-.30,.46,.08],[-.26,.22,.10],.011,'black',8) }) }
+  // hollow cabinet with hinged fronts. Local: front face at z=0, body behind it; n columns, rows [y0,y1,shelves]
+  function cabs(x0,x1,d,n,rows,o={}) { const m=o.m||'lam', mi=o.mi||'palX', t=.018, dd=d-.019, zc=-.019-dd/2, xc=(x0+x1)/2, w=x1-x0, y0=rows[0][0], y1=rows.at(-1)[1], k={nc:1,s:.4}, cw=w/n; VL=1;
+    box(xc,y0,-d+.006,w,y1-y0,.012,{x:mi,r:m},{...k,k:'tbew'}); box(x0+t/2,y0,zc,t,y1-y0,dd,{x:mi,w:m,f:m},k); box(x1-t/2,y0,zc,t,y1-y0,dd,{x:mi,e:m,f:m},k); box(xc,y0,zc,w-2*t,t,dd,mi,{...k,k:'ew'}); box(xc,y1-t,zc,w-2*t,t,dd,{x:mi,t:m},{...k,k:'ew'});
+    for(let i=2;i<n;i+=2) box(x0+i*cw,y0+t,zc,t,y1-y0-2*t,dd,mi,{...k,k:'tb'});
+    rows.forEach(([a,b,sh],r)=>{ if(r) box(xc,a-t/2,zc,w-2*t,t,dd,mi,{...k,k:'ew'}); for(let j=1;j<=sh;j++) box(xc,a+(b-a)*j/(sh+1),zc-.012,w-2*t,t,dd-.024,mi,{...k,k:'ew'}) }); VL=0;
+    rows.forEach(([a,b])=>{ for(let i=0;i<n;i++){ const p=x0+i*cw,q=p+cw, sd=n===1?(o.sd||0):i%2, f=sd?p:q; part('cab',sd?q:p,0,sd?1.65:-1.65,()=>{ box((p+q)/2,a+.002,-.0095,cw-.004,b-a-.004,.018,o.g?'glassDark':m,{nc:1,s:.35}); quad('skirt',[f-.007,a,-.0192],[f+.007,a,-.0192],[f+.007,b,-.0192],[f-.007,b,-.0192],[0,0,1],9); quad('skirt',[p,b-.007,-.0192],[q,b-.007,-.0192],[q,b+.007,-.0192],[p,b+.007,-.0192],[0,0,1],9);
+      if(o.g){ for(const e of [p+.018,q-.018]) box(e,a+.004,.003,.028,b-a-.008,.006,'frame',{nc:1,s:9}); for(const y of [a+.004,(a+b)/2,b-.032]) box((p+q)/2,y,.003,cw-.012,.028,.006,'frame',{nc:1,s:9}) } if(o.lk) box(f+(sd?.05:-.05),b-.14,.006,.035,.05,.012,'black',{nc:1,s:9}) }) } });
+    if(y1>=H-.02) { const g=G; G=2; quad('skirt',[x0,H,-d],[x1,H,-d],[x1,H,0],[x0,H,0],[0,1,0],9); G=g } }
+  // drawers that slide out; fronts at z=0, ys = edges from the bottom up
+  function drawers(x0,x1,d,ys,o={}) { const m=o.m||'lam', mi=o.mi||'palX', xc=(x0+x1)/2, w=x1-x0; if(!o.open){ VL=1; box(xc,ys[0],-d+.006,w,ys.at(-1)-ys[0],.012,{x:mi,r:m},{nc:1,s:.4}); for(const e of [-1,1]) box(xc+e*(w/2-.009),ys[0],-.01-d/2,.018,ys.at(-1)-ys[0],d-.02,{x:mi,[e<0?'w':'e']:m},{nc:1,s:.4}); box(xc,ys[0],-.01-d/2,w-.036,.018,d-.02,mi,{nc:1,s:.4}); VL=0 }
+    for(let i=0;i<ys.length-1;i++){ const a=ys[i],b=ys[i+1],h=b-a; part('drw',xc,0,0,()=>{ box(xc,a+.002,-.0095,w-.004,h-.004,.018,m,{nc:1,s:.35}); quad('skirt',[x0,b-.006,-.0192],[x1,b-.006,-.0192],[x1,b+.006,-.0192],[x0,b+.006,-.0192],[0,0,1],9); VL=1; const l=d*.86, hh=Math.min(h-.05,.16); box(xc,a+.025,-.02-l/2,w-.06,.010,l,mi,{nc:1,s:.4}); for(const e of [-1,1]) box(xc+e*(w/2-.036),a+.03,-.02-l/2,.012,hh,l,mi,{nc:1,s:.4}); box(xc,a+.03,-.014-l,w-.07,hh,.012,mi,{nc:1,s:.4}); VL=0 },{s:[0,d*.70]}) } }
   box(17.2,0,16.82,.25,H,.30,WD,{nc:1,k:'tw'});
   // entrance lobby and service corridor (timber panels), lift lobby (marble)
   cwall(17.24,11.73,17.24,17.01,{f:'wall',r:WD},[],{sk:'f'}); cwall(17.24,17.01,18.3,17.01,{f:'wall',r:WD},[],{sk:'f',e:[1,0]}); cwall(21.2,17.01,22.09,17.01,{f:'wall',r:WD},[],{sk:'f',e:[0,1]});
@@ -250,7 +267,7 @@ export function build() {
   // washrooms
   const wc=(x,z,a)=>at(x,z,a,()=>{ soft(0,0,.12,.23,.36,.44,.09,'ceramic'); soft(0,.33,.17,.37,.075,.47,.10,'ceramic'); rbox(0,.405,.17,.36,.022,.45,.15,'ceramic',{n:6,nc:1}); rbox(0,.428,.19,.21,.003,.27,.10,'grille',{n:6,nc:1}); at(0,-.045,0,()=>soft(0,.42,0,.35,.42,.03,.014,'ceramic')); soft(0,.40,-.15,.40,.34,.17,.04,'ceramic'); soft(0,.74,-.15,.42,.035,.19,.014,'ceramic'); solid(0,.1,.4,.6,0,.7) });
   const cubicles=(x,back,s)=>{ for(let i=0;i<4;i++){ const z=.62+i*1.0+.04; wc(back-s*.30,z,-s*Math.PI/2); if(i) box((x+back)/2,.14,.14+i*1.0,Math.abs(back-x)-.03,1.98,.03,'cub',{s:.3}) }
-    box(x,.14,2.08,.032,1.98,3.9,'cub',{s:.3}); box(x,2.12,2.08,.05,.035,3.95,'chrome',{nc:1,s:.8}); box(x+s*.02,0,2.08,.05,.05,3.9,'worktop',{nc:1,s:.8}); for(let i=0;i<4;i++){ const z=.13+i*1.0; for(const d of [.12,.80]) box(x-s*.017,.14,z+d,.003,1.98,.005,'grille',{nc:1,s:9}); for(const d of [.10,.82]) box(x,0.05,z+d,.03,.1,.05,'chrome',{nc:1,s:9}); at(x-s*.02,z+.74,-s*Math.PI/2,()=>{ pipe([0,1.03,0],[0,1.03,.02],.03,'chrome',14); quad('chrome',[-.02,1.01,.02],[.02,1.01,.02],[.02,1.05,.02],[-.02,1.05,.02],[0,0,1],9); box(0,1.022,.024,.012,.016,.004,'black',{nc:1,s:9}) }) } };
+    for(const [a,b] of [[.13,.25],[.93,1.25],[1.93,2.25],[2.93,3.25],[3.93,4.03]]) box(x,.14,(a+b)/2,.032,1.98,b-a,'cub',{s:.3}); box(x,2.12,2.08,.05,.035,3.95,'chrome',{nc:1,s:.8}); box(x+s*.02,0,2.08,.05,.05,3.9,'worktop',{nc:1,s:.8}); for(let i=0;i<4;i++){ const z=.13+i*1.0; for(const d of [.10,.82]) box(x,0.05,z+d,.03,.1,.05,'chrome',{nc:1,s:9}); part('door',x,z+.12,s*1.35,()=>{ box(x,.14,z+.46,.03,1.98,.674,'cub',{nc:1,s:.3}); shut(x,z+.46,.04,.68); at(x-s*.02,z+.74,-s*Math.PI/2,()=>{ pipe([0,1.03,0],[0,1.03,.02],.03,'chrome',14); quad('chrome',[-.02,1.01,.02],[.02,1.01,.02],[.02,1.05,.02],[-.02,1.05,.02],[0,0,1],9); box(0,1.022,.024,.012,.016,.004,'black',{nc:1,s:9}) }) },{e:[x,z+.80],fd:[-s,0,0]}) } };
   cubicles(30.35,32.24,1); cubicles(34.95,33.07,-1);
   const vanity=(x,za,zb,a)=>at(x,(za+zb)/2,a,()=>{ const L=zb-za; box(0,.70,.27,L,.17,.54,'blkMar',{s:.25}); solid(0,.27,L,.54,0,.9); const n=3; for(let i=0;i<n;i++){ const u=-L/2+L*(i+.5)/n; rbox(u,.871,.27,.5,.002,.32,.12,'grille',{n:6,nc:1}); rbox(u,.8715,.27,.44,.003,.26,.10,'blkMar',{n:6,nc:1}); pipe([u,1.02,0],[u,1.02,.18],.016,'chrome',10); pipe([u,1.02,.17],[u,.985,.185],.014,'chrome',10); pipe([u+.1,1.02,0],[u+.1,1.02,.05],.02,'chrome',10) }
       box(0,1.2,.012,L*.74,.86,.018,'chrome',{nc:1}); quad('mirror',[-L*.37+.008,1.208,.0225],[L*.37-.008,1.208,.0225],[L*.37-.008,2.052,.0225],[-L*.37+.008,2.052,.0225],[0,0,1],.4); for(const u of [-L*.43]) { soft(u,1.22,.06,.11,.2,.1,.025,'white'); box(u,1.33,.112,.05,.03,.003,'green2',{nc:1,s:9}) } turn(L/2-.14,.3,[[.02,.872],[.06,.872],[.06,.97],[.02,.97]],'paper',18) });
@@ -277,7 +294,7 @@ export function build() {
   // staircase 2 (grey fire stair) and the red louvred terrace behind it
   cwall(26.81,27.73,33.94,27.73,'wall',[{a:26.98,b:27.94,m:'creamD',fr:'creamD',hg:0,sd:1,o:1.5,lever:1,sg:[['keep',1.02,.46,.52,.13,-1],['keep',1.02,.46,.52,.13,1]]}],{}); cwall(26.81,27.73,26.81,31.02,'wall',[],{sk:'f',e:[1,0]}); cwall(26.81,31.02,26.81,33.86,{f:'wall',r:'redW'},[],{sk:'f',e:[0,0]});
   cwall(26.81,31.02,33.94,31.02,{f:'redW',r:'wall'},[{a:26.98,b:27.86,m:'brownD',fr:'brownD',hg:0,sd:1,o:1.62,sg:[['keep',1.02,.42,.52,.13,-1],['keep',1.02,.42,.52,.13,1]]},{a:28.75,b:29.2,h:2.25,open:1,fr:'frame'}]); at(28.975,31.02,0,()=>{ pane(.34,.03,2.16); solid(0,0,.45,.12,0,2.2); box(0,.02,0,.34,.05,.06,'frame',{nc:1}) });
-  cwall(33.94,26.97,33.94,31.02,'wall',[],{sk:'r',e:[1,0]}); cwall(33.94,31.02,33.94,33.86,{f:'redW',r:'wall'},[],{sk:'r',e:[0,0]}); wall(32.65,26.97,33.94,26.97); wall(32.65,26.97,32.65,27.73); sdoor(33.3,26.9,Math.PI,.85,1);
+  cwall(33.94,26.97,33.94,31.02,'wall',[],{sk:'r',e:[1,0]}); cwall(33.94,31.02,33.94,33.86,{f:'redW',r:'wall'},[],{sk:'r',e:[0,0]}); cwall(32.65,26.97,33.94,26.97,'wall',[{a:32.85,b:33.75,m:'creamD',fr:'creamD',hg:1,sd:-1,in:-.03,sg:[['fire',1.55,.42,.34,.12,1]]}],{}); wall(32.65,26.97,32.65,27.73); hose(33.3,27.48,Math.PI);
   { const n=11,x0=29.35; for(let i=0;i<n;i++){ box(x0+.26*(i+.5),0,28.53,.26,.1775*(i+1),1.4,'stair',{s:.6,k:'b'}); G=i>3?1:0; box(x0+.26*(n-i-.5),1.95+.1775*i,30.23,.28,.1775,1.36,'stair',{nc:1,s:.6}); G=0 } box(33.05,1.8,29.38,1.6,.15,3.0,'stair',{nc:1,s:.5}); solid(30.8,30.2,2.9,1.5,0,1);
     const R=(z,xa,ya,xb,yb)=>{ pipe([xa,ya+.95,z],[xb,yb+.95,z],.024,'rail'); for(let i=0;i<=3;i++){ const f=i/3,x=xa+(xb-xa)*f,y=ya+(yb-ya)*f; bar([x,y,z],[x,y+.95,z],.03,'rail') } for(const k of [.3,.52,.74]) pipe([xa,ya+k,z],[xb,yb+k,z],.008,'rail',6) }; R(29.3,29.35,.1,32.15,1.95); G=1; R(29.5,31.2,2.68,29.35,3.8); G=0; pipe([29.3,.95,29.35],[29.3,.95,30.94],.024,'rail'); for(const z of [29.35,29.88,30.4,30.92]) bar([29.3,0,z],[29.3,.95,z],.03,'rail'); for(const y of [.3,.52,.74]) pipe([29.3,y,29.35],[29.3,y,30.94],.008,'rail',6) }
   at(0,27.672,Math.PI,()=>{ sign('evac',1.42,.002,.36,.25,-28.62); box(-28.24,1.50,.02,.13,.10,.03,'green2',{nc:1,s:9}); box(-28.13,1.51,.012,.09,.08,.012,'white',{nc:1,s:9}) }); at(0,27.79,0,()=>{ box(28.2,1.38,.02,.08,.16,.03,'black',{nc:1,s:9}); quad('ledB',[28.175,1.46,.036],[28.225,1.46,.036],[28.225,1.51,.036],[28.175,1.51,.036],[0,0,1],9) });
@@ -300,7 +317,7 @@ export function build() {
       along(a[0],a[1],b[0],b[1],l=>{ pane(l,hh,H-hh); solid(0,0,l,TH,0,3) });
       if(L>.5||i===7||i===11||i===15) at(b[0],b[1],Math.atan2(-e[1],e[0]),()=>box(0,0,0,.07,H-.01,TH+.07,'fin',{nc:1,s:.5,k:'t'})) } }
   // hose-reel cupboard round column B4, and the glass alcove of desk office 1 beside it
-  wall(6.75,13.85,6.75,17.55); wall(6.75,17.55,8.85,17.55); wall(8.85,16.6,8.85,17.55); wall(6.75,16.6,8.85,16.6); wall(6.75,17.55,6.75,18.8); box(6.6,0,18.2,.2,H,1.2,'wall',{k:'t',s:.3}); sdoor(7.45,17.62,0,.85,1); box(8.3,1.95,17.63,.14,.14,.05,'red',{nc:1});
+  wall(6.75,13.85,6.75,17.55); cwall(6.75,17.55,8.85,17.55,'wall',[{a:7.0,b:7.9,m:'creamD',fr:'creamD',hg:0,sd:1,in:.03,kn:1,sg:[['fire',1.55,.42,.34,.12,1]]}],{}); hose(7.42,17.0,0); wall(8.85,16.6,8.85,17.55); wall(6.75,16.6,8.85,16.6); wall(6.75,17.55,6.75,18.8); box(6.6,0,18.2,.2,H,1.2,'wall',{k:'t',s:.3}); box(8.3,1.95,17.63,.14,.14,.05,'red',{nc:1});
   gdoor(6.6,18.8,5.7,18.8,1.5); head(5.65,18.8,6.75,18.8); glazed(5.65,18.8,5.65,20.75,2); wall(5.65,20.75,5.65,21.7); head(5.65,18.8,5.65,20.75); box(5.65,0,18.8,.08,GH,.08,'frame',{nc:1});
   wall(0,21.44,5.65,21.44);
   gdoor(5.65,21.7,5.65,22.55,1.45); glazed(5.65,22.55,5.65,24.4,2); head(5.65,21.7,5.65,24.4); wall(5.65,24.4,5.65,25.5); wall(0,25.55,8.4,25.55,{f:'wall',r:'wall',x:'wall'});
@@ -313,12 +330,12 @@ export function build() {
   // meeting room, flush with staircase 2
   wall(17.45,27.75,17.45,34,'wall',{t:.3}); head(17.6,27.75,26.81,27.75); glazed(17.6,27.75,23.4,27.75,6); gdoor(23.4,27.75,24.25,27.75,-1.4); gdoor(25.1,27.75,24.25,27.75,1.4); glazed(25.1,27.75,26.4,27.75,1); wall(26.4,27.75,26.81,27.75);
   // reception feature wall (wraps column C3) and niche wall (wraps column D3)
-  box(19.8,0,25.47,6.4,2.5,.78,{x:'panel',r:'fluteW'},{s:.25}); box(19.8,0,25.47,6.42,.09,.8,'skirt',{nc:1}); box(19.8,.09,25.87,5.72,2.41,.022,'lam',{nc:1,s:.3}); for(let i=0;i<=12;i++) box(16.94+i*.4767,.09,25.8825,.006,2.41,.002,'skirt',{nc:1}); box(19.8,1.12,25.8825,5.72,.012,.002,'skirt',{nc:1}); for(const e of [-1,1]) { box(19.8+e*3.206,.09,25.47,.012,2.41,.78,'flute',{nc:1}); box(19.8+e*3.03,.09,25.866,.34,2.41,.012,'flute',{nc:1}); box(19.8+e*3.21,1.12,25.47,.012,.014,.8,'inlay',{nc:1}); box(19.8+e*3.03,1.12,25.874,.35,.014,.012,'inlay',{nc:1}); for(const z of [25.085,25.868]) box(19.8+e*3.208,.09,z,.02,2.41,.014,'inlay',{nc:1}) } for(let i=0;i<3;i++){ box(22.83,1.30+i*.155,25.88,.13,.13,.016,'black',{nc:1,s:9}); box(22.83,1.335+i*.155,25.8885,.07,.055,.002,'screenOff',{nc:1,s:9}) } box(19.8,2.5,25.47,6.1,.03,.4,'coveGold',{nc:1,s:1});
-  { const x=25.5,d=.8; box(x,0,25.22,d,H,1.36,'lam',{s:.3,k:'t'}); box(x,0,23.47,d,H,.90,'lam',{s:.3,k:'t'}); box(x,0,24.23,d,.12,.62,'lam'); box(x,2.36,24.23,d,H-2.36,.62,'lam',{k:'t'}); solid(x,24.23,d,.62,0,2.4);
+  box(19.8,0,25.255,6.4,2.5,.35,{x:'panel',r:'fluteW'},{s:.25,nc:1}); for(const e of [-1,1]) box(19.8+e*3.03,0,25.645,.34,2.5,.43,'panel',{nc:1,s:.3}); solid(19.8,25.47,6.4,.78,0,2.5); at(19.8,25.881,0,()=>cabs(-2.86,2.86,.45,12,[[.09,1.125,2],[1.125,2.5,3]])); box(19.8,0,25.47,6.42,.09,.8,'skirt',{nc:1}); for(const e of [-1,1]) { box(19.8+e*3.206,.09,25.47,.012,2.41,.78,'flute',{nc:1}); box(19.8+e*3.03,.09,25.866,.34,2.41,.012,'flute',{nc:1}); box(19.8+e*3.21,1.12,25.47,.012,.014,.8,'inlay',{nc:1}); box(19.8+e*3.03,1.12,25.874,.35,.014,.012,'inlay',{nc:1}); for(const z of [25.085,25.868]) box(19.8+e*3.208,.09,z,.02,2.41,.014,'inlay',{nc:1}) } for(let i=0;i<3;i++){ box(22.83,1.30+i*.155,25.88,.13,.13,.016,'black',{nc:1,s:9}); box(22.83,1.335+i*.155,25.8885,.07,.055,.002,'screenOff',{nc:1,s:9}) } box(19.8,2.5,25.47,6.1,.03,.4,'coveGold',{nc:1,s:1});
+  { const x=25.5,d=.8; for(const e of [-1,1]) at(x+e*.4,0,e*Math.PI/2,()=>{ for(const [z,w,n] of [[25.22,1.36,3],[23.47,.90,2]]) cabs(-e*z-w/2,-e*z+w/2,.399,n,[[.08,1.125,2],[1.125,H-.004,3]]) }); solid(x,25.22,d,1.36,0,2); solid(x,23.47,d,.90,0,2); box(x,0,24.23,d,.12,.62,'lam'); box(x,2.36,24.23,d,H-2.36,.62,'lam',{k:'t'}); solid(x,24.23,d,.62,0,2.4);
     for(const e of [-1,1]) box(x,.12,24.23+e*.297,d-.01,2.24,.022,'twV',{nc:1}); for(const y of [.12,.42,.98,1.12,1.52,1.94,2.335]) box(x,y,24.23,d-.02,.025,.58,'twX',{nc:1}); box(x,1.005,24.23,d-.03,.115,.58,'twV',{nc:1}); for(const [y,h,z] of [[.145,.275,.02],[.445,.535,-.02],[1.145,.375,-.06],[1.545,.395,.05],[1.965,.37,-.03]]) box(x,y,24.23+z,d-.04,h,.02,'twV',{nc:1});
-    box(x,0,24.48,d+.02,.08,2.87,'skirt',{nc:1}); for(const s of [-1,1]) { for(const [z,w] of [[25.22,1.36],[23.47,.90]]) box(x+s*.401,1.12,z,.002,.010,w,'skirt',{nc:1}); for(const z of [23.47,24.99,25.44]) box(x+s*.401,.08,z,.002,H-.09,.006,'skirt',{nc:1}) } }
+    box(x,0,24.48,d+.02,.08,2.87,'skirt',{nc:1}); }
   wall(23.21,14.77,23.21,15.3); wall(23.21,15.3,27.92,15.3); wall(27.92,14.77,27.92,25.8); wall(27.92,25.8,28.12,25.8); wall(28.97,25.8,34.3,25.8); wall(28.12,25.8,28.97,25.8,'wall',{y:2.15,ext:0}); wall(34.3,14.87,34.3,25.8);
-  at(28.14,25.875,-1.62,()=>{ box(.41,.01,0,.82,2.13,.04,'lam',{}); box(.74,.86,-.03,.03,.30,.02,'black',{nc:1}); for(const y of [.25,.8,1.35,1.9]) box(.02,y,.0,.05,.06,.06,'grille',{nc:1}) });
+  at(28.14,25.875,-1.62,()=>part('door',0,0,1.62,()=>{ box(.41,.01,0,.82,2.13,.04,'lam',{}); box(.74,.86,-.03,.03,.30,.02,'black',{nc:1}); for(const y of [.25,.8,1.35,1.9]) box(.02,y,.0,.05,.06,.06,'grille',{nc:1}) },{mo:1,e:[.82,0]}));
   // side wing: three side offices, two end offices, pantry front
   { const x=38.65; wall(33.94,14.87,36.75,14.87); wall(38.35,14.87,42.5,14.87); head(36.75,14.87,38.35,14.87); gdoor(36.75,14.87,37.55,14.87,-1.5); gdoor(38.35,14.87,37.55,14.87,1.5); head(x,14.87,x,26.0);
     for(const [a,b,c] of [[15.1,17.4,18.3],[18.8,21.13,22.0],[22.47,24.77,25.65]]) { glazed(x,a,x,b,3); gdoor(x,c,x,b,1.4) }
@@ -361,7 +378,7 @@ export function build() {
   at(12.55,16.55,Math.PI,()=>{ lst(.7,-1); lst(-.7,1) });
   at(0,17.72,Math.atan2(8.73,15.08),()=>{ lst(8.4,1); lst(10.35,1); lst(11.75,-1); lst(13.25,1); lst(14.65,-1) });
   // full-height white storage along the server-room wall
-  { const f=14.20,x=(f+14.74)/2,d=14.74-f,z=13.71,w=3.62,n=7; box(x,.09,z,d,H-.09,w,'lam',{s:.3,k:'t'}); box(x+.02,0,z,d-.04,.09,w-.01,'white',{nc:1}); for(let i=1;i<n;i++) box(f-.0005,.09,z-w/2+i*w/n,.002,H-.09,.004,'concrete',{nc:1}); box(f-.001,1.27,z,.003,.016,w,'concrete',{nc:1}); box(f-.002,1.286,z,.005,.004,w,'white',{nc:1}); const g=G; G=2; quad('skirt',[f,H,z-w/2],[14.74,H,z-w/2],[14.74,H,z+w/2],[f,H,z+w/2],[0,1,0],9); G=g }
+  at(14.20,13.71,-Math.PI/2,()=>{ const w=3.62; cabs(-w/2,w/2,.54,7,[[.09,1.28,2],[1.28,H-.004,3]]); box(0,0,-.29,w-.01,.09,.50,'white',{nc:1}); solid(0,-.27,w,.54,0,2) });
   // server room, laid out from the photo taken in its doorway (camera at x 15.75, z 15.56)
   { const k9={nc:1,s:9}, WX=14.86, RX=15.62, RF=12.86;
     // rack against the far wall
@@ -373,7 +390,7 @@ export function build() {
     for(const [z,y,w,h,d] of [[14.88,1.72,.46,.36,.22],[14.42,1.43,.42,.62,.20],[13.98,1.46,.36,.60,.09]]){ box(WX+d/2,y,z,d,h,w,'panelG',{s:.3}); for(const q of [.05,h-.09]) for(const e of [-1,1]) box(WX+.006+d,y+q,z+e*(w/2-.04),.012,.045,.035,'black',k9) }
     for(const [z,a,b,w] of [[14.90,2.08,H,.12],[14.42,2.05,H,.11],[14.02,2.06,H,.09],[14.50,0,1.43,.12]]) box(WX+.045,a,z,.09,b-a,w,'orange',{nc:1,s:.4});
     // low white cabinets along the right-hand wall, door to rack
-    const CX=XE-.29,CF=XE-.58,z0=13.62,z1=15.46; box(CX,0,(z0+z1)/2,.58,.78,z1-z0,'lam',{s:.3}); box(CX-.005,.78,(z0+z1)/2,.59,.03,z1-z0+.02,'white',{nc:1}); for(let i=1;i<4;i++) box(CF-.001,.06,z0+i*(z1-z0)/4,.002,.70,.006,'skirt',k9); for(const z of [13.98,14.98]) box(CF-.01,.62,z,.02,.05,.035,'black',k9); box(XE-.24,0,13.36,.40,.46,.42,'black',{nc:1});
+    const CX=XE-.29,CF=XE-.58,z0=13.62,z1=15.46; at(CF,(z0+z1)/2,-Math.PI/2,()=>{ cabs(-(z1-z0)/2,(z1-z0)/2,.575,4,[[.05,.78,1]],{lk:1}); box(0,0,-.30,z1-z0-.02,.05,.54,'white',{nc:1}); solid(0,-.29,z1-z0,.58,0,1) }); box(CX-.005,.78,(z0+z1)/2,.59,.03,z1-z0+.02,'white',{nc:1});  box(XE-.24,0,13.36,.40,.46,.42,'black',{nc:1});
     // machines: two black towers with a screen and router on top, one tower with red lights and a keyboard, switch and boxes, small screen
     box(XE-.22,.81,15.10,.40,.45,.62,'black',{nc:1}); box(XE-.22,.81,14.46,.40,.46,.60,'monitor',{nc:1}); box(XE-.421,1.02,15.02,.004,.09,.12,'white',k9); box(XE-.421,1.10,14.86,.004,.010,.010,'green',k9); pc(XE-.24,14.42,-Math.PI/2-.35,1.27,1); box(XE-.22,1.26,15.05,.20,.03,.28,'black',{nc:1}); for(const q of [-.09,.09]) bar([XE-.16,1.28,15.05+q],[XE-.10,1.52,15.05+q*1.4],.016,'black');
     box(XE-.50,.81,14.68,.15,.24,.48,'black',{nc:1}); box(XE-.50,.86,14.923,.05,.012,.004,'red',k9); box(XE-.47,.89,14.923,.012,.012,.004,'red',k9); box(XE-.50,1.05,14.68,.14,.022,.40,'chair',{nc:1}); rbox(XE-.46,.81,15.22,.10,.03,.10,.04,'black',{nc:1});
@@ -389,7 +406,7 @@ export function build() {
   box(25.95,.38,20.7,.72,.03,1.25,'marbT',{}); for(const i of [-1,1]) for(const j of [-1,1]) box(25.95+i*.34,0,20.7+j*.60,.03,.38,.03,'frame',{nc:1}); box(25.95,.355,20.7,.70,.025,1.23,'frame',{nc:1}); for(const i of [-1,1]) box(25.95+i*.34,.0,20.7,.03,.025,1.2,'frame',{nc:1});
   for(const [x,z,a] of [[24.72,20.05,1.45],[24.72,21.35,1.7]]) at(x,z,a,()=>{ const n={nc:1}; cyl(0,.03,0,.36,.36,'navy',{n:18,nc:1}); soft(0,.36,.05,.56,.13,.54,.05,'cushion',{puff:.02}); const R=.4; for(let i=0;i<26;i++){ const p=Math.PI*(1-.12)+ (i/26)*Math.PI*1.24, q=Math.PI*(1-.12)+((i+1)/26)*Math.PI*1.24; const f=(r,t,y)=>[Math.cos(t)*r,y,Math.sin(t)*r], h=t=>.62+.14*Math.max(0,-Math.sin(t)); const m=(p+q)/2,nn=[Math.cos(m),0,Math.sin(m)]; const np=[Math.cos(p),0,Math.sin(p)],nq=[Math.cos(q),0,Math.sin(q)]; quad('navy',f(R,p,.05),f(R,q,.05),f(R,q,h(q)),f(R,p,h(p)),nn,.35,[np,nq,nq,np]); quad('cushion',f(R-.08,p,.3),f(R-.08,q,.3),f(R-.08,q,h(q)),f(R-.08,p,h(p)),nn.map(v=>-v),.35,[np,nq,nq,np].map(v=>v.map(c=>-c))); quad('navy',f(R,p,h(p)),f(R,q,h(q)),f(R-.08,q,h(q)),f(R-.08,p,h(p)),[0,1,0]) } solid(0,0,.75,.75,0,.7) });
   // reception desk, fluted recess to the visitor side (-z)
-  { const c=19.75,w=5.4; box(c,0,23.35,w,1.12,.32,{x:'stone',r:'stone'},{s:.25}); box(c,1.12,23.38,w+.04,.05,.5,'stone',{s:.3}); for(const s of [-1,1]) { box(c+s*(w/2-.16),0,23.74,.32,1.12,1.06,'stone',{s:.3}); box(c+s*(w/2-.56),.72,24.06,.48,.03,.42,'worktop',{nc:1}); box(c+s*(w/2-.56),0,24.06,.46,.70,.40,'lam',{nc:1}); for(const y of [.24,.47]) box(c+s*(w/2-.56),y,24.262,.44,.006,.002,'skirt',{nc:1}) };
+  { const c=19.75,w=5.4; box(c,0,23.35,w,1.12,.32,{x:'stone',r:'stone'},{s:.25}); box(c,1.12,23.38,w+.04,.05,.5,'stone',{s:.3}); for(const s of [-1,1]) { box(c+s*(w/2-.16),0,23.74,.32,1.12,1.06,'stone',{s:.3}); box(c+s*(w/2-.56),.72,24.06,.48,.03,.42,'worktop',{nc:1}); at(c+s*(w/2-.56),24.26,0,()=>drawers(-.23,.23,.40,[.03,.25,.48,.70])) };
     box(c,.0,23.185,w-1.1,.9,.02,'flute',{nc:1,s:.25}); box(c,.9,23.185,w-1.1,.03,.05,'stone',{nc:1}); for(const s of [-1,1]) box(c+s*(w/2-.55),0,23.185,.03,.93,.05,'stone',{nc:1});
     box(c,0.72,23.75,w-.64,.03,.5,'worktop',{s:.3}); for(const s of [-1,1]) box(c+s*1.7,0,23.77,.45,.7,.42,'lam',{nc:1}); pc(18.6,23.65,0); pc(20.8,23.65,0); chair(18.6,24.4,Math.PI,{j:.2}); chair(20.8,24.4,Math.PI,{j:-.25});
     const orchid=(x,z)=>{ cyl(x,1.17,z,.09,.16,'brass',{n:10,nc:1}); for(let i=0;i<5;i++){ const a=i*1.3,e=[x+Math.cos(a)*.22,1.62+.1*Math.sin(i*2),z+Math.sin(a)*.16]; bar([x,1.33,z],e,.012,'leaf'); for(let j=0;j<5;j++) { const f=[e[0]+(rnd()-.5)*.17,e[1]-.13+rnd()*.22,e[2]+(rnd()-.5)*.17],r=rnd()*3; for(let k=0;k<5;k++) leafB(f,r+k*1.2566,.35,.058,.052,'bloom',.5,2); leafB(f,r+.5,.9,.02,.02,'bk5',.2,2) }; } for(let i=0;i<7;i++) leafB([x,1.32,z],i*.9,.5,.24,.075,'leaf3',.9) };
@@ -402,12 +419,13 @@ export function build() {
   const plantS=(x,y,z)=>{ turn(x,z,[[.045,y],[.062,y+.1],[.055,y+.1],[.05,y+.07]],'ceramic',14); for(let i=0;i<12;i++) leafB([x,y+.08,z],i*2.4,1.3-rnd()*.8,.13+rnd()*.07,.045,i%2?'leaf':'leaf2',1.1) };
   // joinery wall, left to right as seen from the room. D white doors, S open shelves, G smoked glass, N base units under a recessed panel, M shelves above a white door
   const jw=(x,z,a,segs,o={})=>at(x,z,a,()=>{ const d=.40,f=d/2,top=2.52,v=(o.b||'tw')+'V',h=(o.b||'tw')+'X',wh=o.b==='lam',V=wh?'lam':v,X=wh?'lam':h,W0=segs.reduce((q,g)=>q+g[1],0),k={nc:1}; let u=-W0/2; solid(0,0,W0,d,0,2); box(0,top,0,W0,H-top,d,wh?'lam':'trim',{nc:1,k:'t'}); box(0,0,.0,W0,.07,d-.02,V,{nc:1,s:.6});
-    for(const [t,w] of segs){ const c=u+w/2; u+=w; const seam=(xx,y,hh)=>box(xx,y,f+.001,.006,hh,.002,'skirt',k), line=(y)=>box(c,y,f+.001,w-.01,.012,.002,'skirt',k);
+    for(const [t,w] of segs){ const c=u+w/2; u+=w; const seam=(xx,y,hh)=>box(xx,y,f+.001,.006,hh,.002,'skirt',k);
       const shelf=(y0,y1,n)=>{ box(c,y0,-f+.012,w,y1-y0,.024,V,k); for(const e of [-1,1]) box(c+e*(w/2-.01),y0,0,.02,y1-y0,d,V,k); for(let i=0;i<=n;i++) box(c,y0+(y1-y0-.025)*i/n,-.002,w-.04,.025,d-.01,X,k); if(o.v&&w>.8) for(let i=0;i<n;i++) box(c+((i%2)?-.16:.14)*w,y0+(y1-y0)*i/n,-.002,.02,(y1-y0)/n,d-.02,V,k) };
-      if(t==='D'){ box(c,.07,0,w,top-.07,d,'lam',{nc:1,s:.35}); line(1.12); if(w>.6) seam(c,.07,top-.07); seam(u-w+.003,.07,top-.07); seam(u-.003,.07,top-.07) }
-      if(t==='S') shelf(.07,top,6); if(t==='M'){ shelf(1.12,top,3); box(c,.07,0,w,1.05,d,'lam',{nc:1,s:.35}); seam(u-w+.003,.07,1.05); seam(u-.003,.07,1.05) }
-      if(t==='G'){ shelf(.07,top,6); box(c,.09,f+.004,w-.02,top-.11,.008,'glassDark',k); for(const e of [-1,1]) box(c+e*(w/2-.02),.08,f+.008,.03,top-.09,.012,'frame',k); for(const y of [.08,1.10,top-.04]) box(c,y,f+.008,w-.02,.03,.012,'frame',k) }
-      if(t==='N'){ const n=Math.round(w/.5); box(c,.07,-.01,w,.70,d-.02,'lam',{nc:1,s:.35}); for(let i=0;i<=n;i++) box(u-w+w*i/n,.07,f-.019,.006,.70,.002,'skirt',k); box(c,.77,.005,w,.035,d+.01,X,{nc:1}); box(c,.805,-f+.05,w,1.56,.10,o.p||V,{nc:1,s:.3}); box(c,2.36,0,w,top-2.36,d,V,k); for(const e of [-1,1]){ box(c+e*(w/2-.012),.805,0,.024,1.56,d,V,k); box(c+e*(w/2-.10),.86,-f+.103,.012,1.46,.006,'trim',k); box(c+e*(w/2-.3),.93,-f+.103,.15,.086,.008,'white',k) } } } });
+      const cab=(n,rows,oo)=>at(0,f,0,()=>cabs(u-w,u,d-.002,n,rows,{mi:X,...oo}));
+      if(t==='D') cab(Math.max(1,Math.round(w/.5)),[[.07,1.125,2],[1.125,top,3]]);
+      if(t==='S') shelf(.07,top,6); if(t==='M'){ shelf(1.12,top,3); cab(Math.max(1,Math.round(w/.5)),[[.07,1.12,2]]) }
+      if(t==='G') cab(1,[[.07,top,5]],{g:1});
+      if(t==='N'){ cab(Math.round(w/.5),[[.07,.77,1]]); box(c,.77,.005,w,.035,d+.01,X,{nc:1}); box(c,.805,-f+.05,w,1.56,.10,o.p||V,{nc:1,s:.3}); box(c,2.36,0,w,top-2.36,d,V,k); for(const e of [-1,1]){ box(c+e*(w/2-.012),.805,0,.024,1.56,d,V,k); box(c+e*(w/2-.10),.86,-f+.103,.012,1.46,.006,'trim',k); box(c+e*(w/2-.3),.93,-f+.103,.15,.086,.008,'white',k) } } } });
   // desk office 1: club sofas under the angled windows, irregular bookcase on the cupboard wall, joinery on the south wall
   at(0,17.72,Math.atan2(8.73,15.08),()=>{ club(4.75,.95,0,2); club(3.1,.95,0,1) });
   jw(6.49,15.75,-Math.PI/2,[['S',1.55],['S',1.15]],{v:1}); jw(3.05,21.18,Math.PI,[['M',.62],['S',.42],['N',1.4],['S',.36],['D',.5],['S',.7]]);
@@ -453,23 +471,24 @@ export function build() {
     for(const [x,a] of [[x0,Math.PI/2],[x1,-Math.PI/2]]) for(const z of [18.6,20.5,22.4]) at(x,z,a,()=>{ const w=1.0,hh=1.32,y=.80; for(const s of [-1,1]){ box(s*(w/2-.0125),y,.03,.025,hh,.05,'oakT',{nc:1,s:9}); box(0,y+(s>0?hh-.025:0),.03,w-.05,.025,.05,'oakT',{nc:1,s:9}) } box(0,y+.025,.012,w-.05,hh-.05,.02,'black',{nc:1,s:9,k:'r'}); quad('poster',[-w/2+.037,y+.037,.030],[w/2-.037,y+.037,.030],[w/2-.037,y+hh-.037,.030],[-w/2+.037,y+hh-.037,.030],[0,0,1],9) }) }
   SEED=1783124116;                                       // keep every later placement where it was
   // small cabinet beside the passage
-  box(34.24,.04,28.75,.46,1.12,.86,'walnutV',{s:.3}); box(34.472,.06,28.75,.002,1.08,.006,'skirt',{nc:1}); for(const e of [-.05,.05]) box(34.485,.55,28.75+e,.02,.14,.012,'chrome',{nc:1});
+  at(34.47,28.75,Math.PI/2,()=>{ cabs(-.43,.43,.46,2,[[.04,1.16,2]],{m:'walnutV',mi:'walnutX'}); solid(0,-.23,.86,.46,0,1) });
   // side and end offices: a desk and a chair each
   for(const z of [16.6,20.1,23.9]) { xdesk(40.45,z,.9,1.8,-1); chair(41.3,z,-Math.PI/2); pc(40.55,z,Math.PI/2) }
   xdesk(35.9,32.6,1.8,.9,-1); chair(35.9,33.3,Math.PI); pc(36.2,32.65,0); xdesk(40.3,32.5,.9,1.8,-1); chair(41.15,32.5,-Math.PI/2);
   // pantry: joinery across the full north wall, timber table joined to a fluted island, marble round table
-  { const z=8.18,T=2.45; const tall=(a,b)=>{ box((a+b)/2,0,z,b-a,T,.6,'lam',{s:.3}); const n=Math.round((b-a)/.5); for(let i=1;i<n;i++) box(a+(b-a)*i/n,.08,z+.301,.006,1.8,.002,'skirt',{nc:1}); box((a+b)/2,1.9,z+.301,b-a,.008,.002,'skirt',{nc:1}) };
-    tall(34.06,35.6); tall(35.6,36.5); tall(40.65,42.35); box(36.05,.08,z+.302,.9,1.8,.01,'glassDark',{nc:1,s:.4}); box(36.05,.08,z+.308,.012,1.8,.01,'frame',{nc:1}); for(const y of [.55,1.0,1.45]) box(36.05,y,z+.308,.88,.01,.008,'chrome',{nc:1});
-    box(37.0,0,z-.2,1.0,T,.2,'wall',{s:.3}); box(37.0,1.9,z,1.0,T-1.9,.6,'lam',{s:.3});
-    box(38.85,0,z,2.7,.86,.58,'lam',{s:.3}); box(38.85,.86,z,2.7,.04,.62,'worktop',{s:.3}); box(38.85,1.35,8.05,2.7,.55,.34,'lam',{s:.3}); box(38.85,1.9,z,2.7,T-1.9,.6,'lam',{s:.3}); box(38.85,.9,7.885,2.7,.45,.02,'tile',{nc:1,s:.3}); for(let i=1;i<6;i++){ const x=37.5+i*.45; box(x,.05,z+.291,.006,.78,.002,'skirt',{nc:1}); box(x,1.37,8.221,.006,.51,.002,'skirt',{nc:1}); box(x,1.92,z+.301,.006,.5,.002,'skirt',{nc:1}) }
-    box(40.42,0,z,.45,.86,.58,'lam'); box(40.42,.86,z-.25,.45,1.04,.04,'oakV'); for(const y of [.86,1.35,1.88]) box(40.42,y,z,.45,.03,.56,'oakX',{nc:1}); for(const x of [40.21,40.63]) box(x,.86,z,.03,1.04,.56,'oakV',{nc:1}); box(40.42,1.9,z,.45,T-1.9,.6,'lam');
+  { const z=8.18,T=2.45; const tall=(a,b,g)=>at(0,z+.3,0,()=>{ cabs(a,b,.598,Math.round((b-a)/.5),g?[[.08,1.9,4]]:[[.08,1.9,4],[1.9,T,0]],{g,mi:'palX'}); if(g) cabs(a,b,.598,2,[[1.9,T,0]],{mi:'palX'}); box((a+b)/2,0,-.32,b-a,.08,.56,'lam',{nc:1}); solid((a+b)/2,-.3,b-a,.6,0,2) });
+    tall(34.06,35.6); tall(35.6,36.5,1); tall(40.65,42.35);
+    box(37.0,0,z-.2,1.0,T,.2,'wall',{s:.3}); at(0,z+.3,0,()=>{ cabs(36.5,37.5,.598,2,[[1.9,T,0]],{mi:'palX'}); cabs(37.5,40.2,.598,6,[[1.9,T,0]],{mi:'palX'}); cabs(40.195,40.645,.598,1,[[1.9,T,0]],{mi:'palX'}) });
+    at(0,z+.29,0,()=>{ cabs(37.5,39.3,.575,4,[[.06,.86,1]],{mi:'palX'}); drawers(39.3,40.2,.575,[.06,.32,.59,.86],{mi:'palX'}); box(38.85,0,-.32,2.7,.06,.5,'lam',{nc:1}); solid(38.85,-.29,2.7,.58,0,1) }); box(38.85,.86,z,2.7,.04,.62,'worktop',{s:.3}); at(0,8.22,0,()=>cabs(37.5,40.2,.335,6,[[1.35,1.9,1]],{mi:'palX'})); box(38.85,.9,7.885,2.7,.45,.02,'tile',{nc:1,s:.3});
+    at(0,z+.29,0,()=>{ cabs(40.205,40.635,.575,1,[[.06,.86,1]],{mi:'palX'}); solid(40.42,-.29,.45,.58,0,1) }); box(40.42,.86,z-.25,.45,1.04,.04,'oakV'); for(const y of [.86,1.35,1.88]) box(40.42,y,z,.45,.03,.56,'oakX',{nc:1}); for(const x of [40.21,40.63]) box(x,.86,z,.03,1.04,.56,'oakV',{nc:1}); 
     box(38.2,T,z,8.3,H-T,.56,'flute',{k:'t',s:.4});
     rbox(38.35,.9,z+.02,.86,.006,.46,.03,'chrome',{nc:1}); for(const e of [-1,1]){ rbox(38.35+e*.2,.9065,z+.04,.35,.002,.34,.05,'galv',{nc:1}); rbox(38.35+e*.2,.909,z+.04,.31,.001,.30,.05,'rail',{nc:1}); cyl(38.35+e*.2,.910,z+.04,.032,.003,'chrome',{n:14,nc:1}); const A=t=>[38.35+e*(.03+.085*(1-Math.cos(t))),1.12+.085*Math.sin(t),7.97+.03*(1-Math.cos(t))]; pipe([38.35+e*.03,.93,7.97],A(0),.011,'chrome',8); for(let k=0;k<6;k++) pipe(A(k*.5236),A((k+1)*.5236),.011,'chrome',8); pipe(A(Math.PI),[A(Math.PI)[0],1.07,A(Math.PI)[2]],.011,'chrome',8) } pipe([38.24,.94,7.97],[38.46,.94,7.97],.013,'chrome',8);
-    box(38.3,.72,10.6,2.5,.05,.85,'islX',{s:.3}); box(37.32,0,10.6,.28,.72,.62,'islV',{s:.4}); solid(38.3,10.6,2.4,.8,.1,.7); box(40.65,0,10.6,2.2,.86,.9,'islX',{s:.35}); for(let i=0;i<36;i++) box(39.59+i*.0606,.02,10.6+.462,.03,.82,.024,'islV',{nc:1,s:1}); for(const e of [-1,1]) for(let i=0;i<14;i++) box(40.65+e*1.112,.02,10.2+i*.0606,.024,.82,.03,'islV',{nc:1,s:1}); box(40.65,.04,10.14,2.18,.80,.012,'lam',{nc:1,s:.4}); for(const x of [40.1,40.65,41.2]) box(x,.04,10.133,.006,.80,.002,'skirt',{nc:1}); for(const y of [.32,.58]) box(40.92,y,10.133,.55,.006,.002,'skirt',{nc:1}); box(40.65,.86,10.6,2.28,.018,1.0,'black',{nc:1}); box(40.65,.878,10.6,2.28,.032,1.0,'stone',{s:.35});
+    box(38.3,.72,10.6,2.5,.05,.85,'islX',{s:.3}); box(37.32,0,10.6,.28,.72,.62,'islV',{s:.4}); solid(38.3,10.6,2.4,.8,.1,.7); for(const [x,w,cz,d] of [[40.65,2.2,11.02,.06],[39.565,.03,10.6,.9],[41.735,.03,10.6,.9]]) box(x,0,cz,w,.86,d,'islX',{nc:1,s:.35}); solid(40.65,10.6,2.2,.9,0,1); at(40.65,10.128,Math.PI,()=>{ cabs(-1.085,-.55,.84,1,[[.04,.86,1]],{mi:'palX'}); drawers(-.55,0,.84,[.04,.32,.59,.86],{mi:'palX'}); cabs(0,1.085,.84,2,[[.04,.86,1]],{mi:'palX'}); box(0,0,-.05,2.17,.04,.06,'lam',{nc:1}) }); for(let i=0;i<36;i++) box(39.59+i*.0606,.02,10.6+.462,.03,.82,.024,'islV',{nc:1,s:1}); for(const e of [-1,1]) for(let i=0;i<14;i++) box(40.65+e*1.112,.02,10.2+i*.0606,.024,.82,.03,'islV',{nc:1,s:1}); box(40.65,.86,10.6,2.28,.018,1.0,'black',{nc:1}); box(40.65,.878,10.6,2.28,.032,1.0,'stone',{s:.35});
     chair(38.5,11.4,Math.PI,{j:.5}); chair(38.2,9.8,0,{j:-.4});
     // fire doors to the service corridor, cream on this side
 { const k9={nc:1,s:9}, x=34.05; for(const z of [12.965,14.655]) box(x,0,z,.03,2.2,.07,'creamD',{nc:1,s:.5}); box(x,2.13,13.81,.03,.07,1.62,'creamD',{nc:1,s:.5}); box(x+.012,1.42,12.62,.03,.1,.13,'green2',k9);
-      for(const [z,e] of [[13.03,1],[14.59,-1]]) at(34.06,z,e*.10,()=>{ box(.39,.01,-e*.010,.78,2.09,.02,WD,{s:.4}); box(.39,.01,e*.010,.78,2.09,.02,'creamD',{nc:1,s:.4}); box(.17,2.0,-e*.04+e*.08,.24,.05,.05,'chrome',k9); bar([.2,2.07,e*.04],[.02,2.14,-e*.10],.018,'chrome'); if(e>0) for(const q of [-1,1]) { pipe([.70,1.0,q*.02],[.70,1.0,q*.07],.011,'chrome',8); pipe([.70,1.0,q*.065],[.58,1.0,q*.065],.010,'chrome',8); box(.70,.90,q*.022,.045,.2,.004,'chrome',k9) } }); at(0,13.03,.10,()=>{}); at(34.06,13.03,.10+Math.PI,()=>sign('keep',1.12,-.0225,.5,.13,-.36)) } }
+      for(const [z,e] of [[13.03,1],[14.59,-1]]) at(34.06,z,e*.10,()=>part('door',0,0,-e*(Math.PI/2+.10),()=>{ box(.39,.01,e*.010,.78,2.09,.02,WD,{s:.4}); box(.39,.01,-e*.010,.78,2.09,.02,'creamD',{nc:1,s:.4}); box(.17,2.0,-e*.045,.24,.05,.05,'chrome',k9); bar([.2,2.07,-e*.05],[.04,2.10,-e*.03],.018,'chrome');
+        if(e<0) for(const q of [-1,1]) { pipe([.70,1.0,q*.02],[.70,1.0,q*.07],.011,'chrome',8); pipe([.70,1.0,q*.065],[.58,1.0,q*.065],.010,'chrome',8); box(.70,.90,q*.022,.045,.2,.004,'chrome',k9) } else at(0,0,Math.PI,()=>sign('keep',1.12,.0225,.5,.13,-.40)) },{mo:1,e:[.78,0]})) } }
 
   // ---------------------------------------------------------------- set dressing (props are illustrative)
   for(const [x,z,h,k,m] of [[15.35,20.2,1.75,0],[24.45,16.05,1.9,1],[.75,30.55,1.5,1],[12.3,33.35,1.5,0],[13.15,33.4,1.6,1],[18.05,33.2,1.8,1],[41.9,14.35,1.7,1],[42.0,30.6,1.8,1],[4.95,24.95,1.3,2]]) { const r=ROOMS.find(q=>q[0]!=='passage'&&[q[2],q[5]].some(b=>b&&x>b[0]&&x<b[2]&&z>b[1]&&z<b[3])), q=r&&[r[2],r[5]].find(b=>b&&x>b[0]&&x<b[2]&&z>b[1]&&z<b[3]); CLAMP=x>17.3&&x<22&&z>14&&z<17?[17.33,13,22.0,16.92]:x>22.8&&x<25&&z<17?[23.3,15.4,27.8,19]:x>38.65&&z>26&&z<31.1?[38.8,26.1,42.3,31.0]:q?[q[0]+.1,q[1]+.1,q[2]-.1,q[3]-.1]:null; plant(x,z,h,k,m||'pot'); CLAMP=null }
@@ -511,7 +530,10 @@ export function build() {
   for(const [x,z,l,a] of [[10.8,21,1.4,1.57],[12.9,21,1.4,1.57],[10.8,24.6,1.4,1.57],[12.9,24.6,1.4,1.57]]) at(x,z,a,()=>{ const y=H+TRAY_UP; for(const s of [-1,1]) box(0,y-.01,s*.035,l,.008,.025,'frame',{nc:1,k:'t'}) });
   for(const x of [18.4,21.4]) { const y=H+TRAY_UP; box(x,y-.05,21.0,.04,.05,3.2,'frame',{nc:1}); for(const z of [19.8,21,22.2]){ box(x,y-.12,z,.03,.08,.03,'frame',{nc:1}); cyl(x,y-.28,z,.045,.17,'frame',{n:16,nc:1}); disc(x,y-.283,z,.036,'lens'); } }
   G=0;
-  return {Q,glass,solids,lamps,signs};
+  // one light switch per zone, on clear wall beside the way in
+  G=0; for(const [k,x,z,a] of [['lobby',22.7,6.63,-1.5708],['entry',17.35,12.89,0],['hall',17.9,17.07,0],['open',5.71,21.3,1.5708],['desk1',5.59,20.95,-1.5708],['desk2',5.59,21.6,-1.5708],['corner',7.537,29.51,0],['private1',12.387,29.51,0],['private2',12.927,29.51,0],['meeting',26.75,28.25,-1.5708],['theatre',28.03,25.45,1.5708],['desks',34.977,14.93,0],['side3',38.71,18.46,1.5708],['side2',38.71,18.65,1.5708],['side1',38.71,22.33,1.5708],['pantry',36.493,14.81,3.1416],['end1',37.55,31.16,0],['end2',37.86,31.16,0],['corridor',28.427,12.89,0],['wash',33.25,4.16,0],['server',16.9,15.42,-1.5708],['stair2',26.87,28.843,1.5708],['terrace2',26.87,32.13,1.5708],['ladies',30.63,4.04,3.1416],['gents',33.3,4.029,3.1416],['access',31.493,7.83,3.1416],['wpantry',31.307,9.47,0],['utility',32.24,9.25,-1.5708],['ahu',38.93,1.75,0],['elec',38.95,1.63,3.1416],['stair1',27.05,12.77,3.1416],['terrace',23.873,6.48,3.1416]])
+    at(x,z,a,()=>{ const n=Q.length; box(0,1.22,.005,.086,.125,.010,'white',{nc:1,s:9,k:'r'}); box(0,1.246,.0125,.034,.072,.006,'trim',{nc:1,s:9,k:'r'}); switches.push([k,...W([0,1.28,.01]),n,Q.length]) });
+  return {Q,glass,solids,lamps,signs,parts,switches};
 }
 
 // Tessellate the quads. cb(point, normal, quad, u, v) per vertex; returns triangle indices per group.
@@ -565,3 +587,5 @@ export const ROOMS = [ // id, name, rect for the plan, note, camera (x,z,look x,
   ['elec','Electrical room',[36.94,.05,42.5,1.69],'5.4 × 1.5 m',[41.0,.95,37.2,.8]],
   ['stair1','Staircase 1',[25.46,5.86,28.58,12.83],'Fire stair',[26.4,12.2,27.6,7.5]],
   ['terrace','Terrace',[22.76,0,28.58,6.54],'Open terrace beside the lifts',[23.5,5.75,28.3,3.4]]];
+// lights are switched per zone; the open-plan rooms share one
+export const ZONE = r => ['reception','waiting','passage','nook'].includes(r)?'hall':r;

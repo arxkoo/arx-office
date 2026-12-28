@@ -27,6 +27,9 @@ Visitors need internet access to `cdn.jsdelivr.net` (three.js 0.170.0) and Googl
 - Overview: drag to turn, scroll or pinch to zoom, pick a room label to step inside
 - Walk: drag to look, W A S D or arrow keys to move, or tap the floor
 - Phones and tablets: push the stick at the bottom left to walk, drag anywhere else to look
+- Doors, cabinets and drawers: tap or click them, or use the button at the right (F on a keyboard)
+- Lights: tap a wall switch or ceiling light, or use the button at the right (L on a keyboard). Each room switches separately
+- iPhone full screen: open the site in Safari, then Share, Add to Home Screen
 - Tour, Day / Evening, As filmed / Black and white: buttons at the top right
 - Link straight to a room with a hash, for example `/#lobby`, `/#reception`, `/#theatre`
 
