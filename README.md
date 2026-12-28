@@ -1,6 +1,6 @@
 # ARx Office 2027
 
-Interactive 3D walkthrough of the ARx Office 2027 floor (level 8). Runs in the browser with three.js. There is no build step and no server code.
+Interactive 3D walkthrough of the ARx Office 2027 floor (level 8). Runs in the browser with three.js. There is no build step. On Vercel, `middleware.js` asks for a password before any file is sent.
 
 ## Run it locally
 
@@ -16,9 +16,18 @@ or
 python3 -m http.server 8000
 ```
 
+## Password
+
+`middleware.js` runs on Vercel only. Other static hosts ignore it and would serve everything openly.
+
+- Set `SITE_PASSWORD` in the Vercel project under Settings, Environment Variables, for all environments. Use at least 12 characters. The site stays closed without it.
+- Redeploy after changing it. A new password signs everyone out.
+- People stay signed in for 30 days on each device. `/logout` signs out.
+- The password protects the website only. Anyone who can open this repository can still read every file in it.
+
 ## Host it
 
-Upload the folder as it is to any static host. On Vercel, import the repo, choose the **Other** framework preset and leave the build command empty.
+On Vercel, import the repo, choose the **Other** framework preset and leave the build command empty.
 
 Visitors need internet access to `cdn.jsdelivr.net` (three.js 0.170.0) and Google Fonts (Chakra Petch).
 
@@ -29,6 +38,7 @@ Visitors need internet access to `cdn.jsdelivr.net` (three.js 0.170.0) and Googl
 - Phones and tablets: push the stick at the bottom left to walk, drag anywhere else to look
 - Doors, cabinets and drawers: tap or click them, or use the button at the right (F on a keyboard)
 - Lights: tap a wall switch or ceiling light, or use the button at the right (L on a keyboard). Each room switches separately
+- Hide all buttons and panels: the eye button at the top right (H on a keyboard). A light icon and a hand icon stay for lights and doors
 - iPhone full screen: open the site in Safari, then Share, Add to Home Screen
 - Tour, Day / Evening, As filmed / Black and white: buttons at the top right
 - Link straight to a room with a hash, for example `/#lobby`, `/#reception`, `/#theatre`
@@ -38,6 +48,7 @@ Visitors need internet access to `cdn.jsdelivr.net` (three.js 0.170.0) and Googl
 | File | What it is |
 | --- | --- |
 | `index.html` | Page, styles and interface |
+| `middleware.js` | Password gate on Vercel |
 | `viewer.js` | Rendering, camera, walking, tour |
 | `scene.js` | Geometry, materials and the room list, in metres |
 | `light-*` | Precomputed lighting for the geometry in `scene.js` |
