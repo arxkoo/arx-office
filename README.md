@@ -34,13 +34,13 @@ Visitors need internet access to `cdn.jsdelivr.net` (three.js 0.170.0) and Googl
 ## Controls
 
 - Overview: drag to turn, scroll or pinch to zoom, pick a room label to step inside
-- Walk: drag to look, W A S D or arrow keys to move, or tap the floor
-- Phones and tablets: push the stick at the bottom left to walk, drag anywhere else to look
-- Doors, cabinets and drawers: tap or click them, or use the button at the right (F on a keyboard)
-- Lights: tap a wall switch or ceiling light, or use the button at the right (L on a keyboard). Each room switches separately
-- Hide all buttons and panels: the eye button at the top right (H on a keyboard). A light icon and a hand icon stay for lights and doors
+- Walk: drag to look, W A S D or arrow keys to move, Shift to run, or tap the floor
+- Phones and tablets: push the stick at the bottom left to walk, drag anywhere else to look. Run and torch buttons are by the mini map
+- Doors, cabinets, lights, switches and the CCTV monitor: look at one until the centre dot becomes a hand, then press E, click or tap
+- F is the torch, L the lights of the room, H hides the controls
+- Top left: room list. Top right: menu with views, day and evening, lights, doors, torch, hide and about. Bottom right: mini map
+- CCTV: use the monitor in the server room or the menu. Move, turn, add or remove cameras on the map and set the lens angle. Changes are kept in that browser only
 - iPhone full screen: open the site in Safari, then Share, Add to Home Screen
-- Tour, Day / Evening, As filmed / Black and white: buttons at the top right
 - Link straight to a room with a hash, for example `/#lobby`, `/#reception`, `/#theatre`
 
 ## Files

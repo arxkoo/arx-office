@@ -2,6 +2,8 @@
 // The same module builds the page's meshes and the input of the offline light bake, so the order of quads must stay stable:
 // if anything here changes, light-*.png/jpg have to be baked again.
 export const H = 2.7;
+// holes in the floor for the two stairs down
+export const WELLS = [[[25.52,10],[27.05,10],[27.05,7.14],[28.52,7.14],[28.52,5.92],[25.52,5.92]],[[29.35,29.28],[32.21,29.28],[32.21,27.79],[33.88,27.79],[33.88,30.96],[29.35,30.96]]];
 export const OUT = [[0,34],[0,17.72],[15.08,8.99],[17.83,8.99],[17.83,7.34],[30.1,0],[42.5,0],[42.5,34]];
 export const TRAYS = [ // ceiling recesses: x0,z0,x1,z1,corner radius,cove material
   {r:[17.0,18.3,23.8,24.3],rad:1.1,m:'coveGold'},
@@ -30,7 +32,8 @@ export const MATS = {
   seat:['#2b2c30',0,.05],scrn:['#0a0b0d',8,.5],keys:['#1c1d20',9,.15],art:['#f0efec',10,.05],soil:['#3a2c22',0,0],trunk:['#6b5644',1,.02],leaf2:['#56803f',0,.1],leaf3:['#2f5530',0,.12],
   bk1:['#23262c',0,.05],bk2:['#8b2f2a',0,.05],bk3:['#d9d4c8',0,.05],bk4:['#3d5a73',0,.05],bk5:['#b58a3c',0,.05],bk6:['#5d6b57',0,.05],paper:['#f5f4f0',0,.02],ceramic:['#f3f1ec',0,.4],bottle:['#4b7f8c',0,.5],fruit:['#d98a2b',0,.2],fruit2:['#8fae3a',0,.2],green:['#0e8f4a',0,.1,[.05,1.3,.45]],black:['#0f1011',0,.2],lens:['#ffffff',0,0,[7,6,4.6]],
   felt:['#726a65',0,.03],feltC:['#696360',0,.03],led:['#ffffff',0,0,[4.4,2.35,.95]],coveTh:['#ffffff',0,0,[13,6.8,2.6]],fluteW:['#cdbda8',4,.05],coveGold:['#ffffff',0,0,[4.9,3.3,1.75]],poster:['#ffffff',11,.05],cine:['#0a0b0d',12,.02,[0,0,0]],oakT:['#c79a6b',2,.12],grille:['#17181a',0,.05],
-  twV:['#8b7a71',1,.08],twX:['#8b7a71',2,.08],palV:['#c9b299',1,.08],palX:['#c9b299',2,.08],greyW:['#8d817a',1,.06],burg:['#7f1120',0,.03],redW:['#cc2540',0,.05],louv:['#3a4550',0,.25],marbT:['#cdbda9',13,.3],islV:['#93694f',1,.12],islX:['#93694f',2,.12]
+  twV:['#8b7a71',1,.08],twX:['#8b7a71',2,.08],palV:['#c9b299',1,.08],palX:['#c9b299',2,.08],greyW:['#8d817a',1,.06],burg:['#7f1120',0,.03],redW:['#cc2540',0,.05],louv:['#3a4550',0,.25],marbT:['#cdbda9',13,.3],islV:['#93694f',1,.12],islX:['#93694f',2,.12],
+  slat:['#a9794e',1,.1],slatB:['#4a3324',0,.05],acacia:['#87502b',1,.16],rattan:['#b88b56',0,.12],rope:['#cdbb98',0,.03],jute:['#b89b6d',0,.02],canvas:['#efebe1',0,.03],leaf4:['#7f9f52',0,.1],leafD:['#2c4422',0,.02]
 };
 export const MAT = Object.keys(MATS);
 // surface: texture layer, tiles per metre, relief, roughness offset, metalness
@@ -42,8 +45,9 @@ export const SURF = {_:[0,1.4,.5,.0,0],wood:[1,1.1,.6,-.08,0],
   stone:[6,.55,.3,-.02,0],worktop:[6,.8,.4,.08,0],tile:[6,.9,.2,-.05,0],ceramic:[6,2,.05,-.14,0],
   seat:[2,3.4,.9,0,0],mesh:[2,5,.5,0,0],navy:[2,2.6,1,0,0],cushion:[2,2.6,1,0,0],mchair:[3,2.6,.6,.02,0],leather:[3,2.2,.9,-.04,0],screen:[9,2.4,.7,0,0],blind:[2,6,.25,0,0],
   chrome:[4,3,.25,-.2,1],brass:[4,3,.25,-.12,1],liftDoor:[4,1.5,.5,-.02,1],glassDark:[5,2,.0,-.38,0],screenOff:[5,2,0,-.36,0],scrn:[5,2,0,-.28,0],card:[7,2,.6,0,0],paper:[7,4,.3,0,0],concrete:[8,.6,.7,0,0],stair:[8,.6,.7,0,0],soil:[8,4,2,.2,0],
-  bk1:[7,6,.4,-.1,0],bk2:[7,6,.4,-.1,0],bk3:[7,6,.4,-.1,0],bk4:[7,6,.4,-.1,0],bk5:[7,6,.4,-.1,0],bk6:[7,6,.4,-.1,0]};
-const THIN = new Set(['mesh','leaf','leaf2','leaf3','bloom']);
+  bk1:[7,6,.4,-.1,0],bk2:[7,6,.4,-.1,0],bk3:[7,6,.4,-.1,0],bk4:[7,6,.4,-.1,0],bk5:[7,6,.4,-.1,0],bk6:[7,6,.4,-.1,0],
+  slat:[1,1.3,.6,-.06,0],acacia:[1,1.2,.5,-.12,0],rattan:[7,6,.7,0,0],rope:[2,8,.8,0,0],jute:[2,3.4,1.2,0,0],canvas:[2,3.4,.9,0,0]};
+const THIN = new Set(['mesh','leaf','leaf2','leaf3','leaf4','bloom']);
 export const isThin = m => THIN.has(MAT[m]);
 const hex = h => [1,3,5].map(i => { const c = parseInt(h.slice(i,i+2),16)/255; return c<=.04045 ? c/12.92 : ((c+.055)/1.055)**2.4 });
 export const lin = hex;
@@ -244,10 +248,15 @@ export function build() {
   at(17.99,8.75,Math.PI/2,()=>{ sign('level',2.02,.012,.34,.86); sign('evac',1.38,.012,.42,.29); box(-.35,.28,.012,.13,.2,.02,'black',{nc:1,s:9}) });
   // open terrace behind the lifts
   cwall(22.76,6.54,25.46,6.54,{f:'wall',r:EX}); cwall(25.46,5.86,25.46,12.83,{f:'wall',r:'wall'}); box(25.39,0,6.2,.02,H,.68,EX,{nc:1,k:'t'}); cwall(25.46,5.86,28.58,5.86,{f:'wall',r:EX}); cwall(28.58,.95,28.58,5.86,{f:EX,r:TL},[],{e:[1,0]}); cwall(28.58,5.86,28.58,12.83,'wall',[],{e:[0,1]});
-  at(27.7,5.8,Math.PI,()=>{ box(0,1.75,.005,.9,.6,.03,'frame',{nc:1}); box(0,1.80,.012,.8,.5,.03,'glassDark',{nc:1}); box(0,2.04,.03,.8,.03,.01,'frame',{nc:1}) }); at(28.52,3.6,-Math.PI/2,()=>{ box(0,2.05,.01,.3,.3,.03,'trunk',{nc:1}); for(let i=0;i<6;i++) box(0,2.08+i*.045,.03,.27,.012,.02,'card',{nc:1,s:9}); });
-  // staircase 1: a flight up on the right, the well down on the left
+  at(27.7,5.8,Math.PI,()=>{ box(0,1.75,.005,.9,.6,.03,'frame',{nc:1}); box(0,1.80,.012,.8,.5,.03,'glassDark',{nc:1}); box(0,2.04,.03,.8,.03,.01,'frame',{nc:1}) });
+  // the flight down to level 7: 11 steps to a half landing, then back underneath. x runs down the flight, z across it (k says which side)
+  function down(X,Z,A,k,w,w2,L){ at(X,Z,A,()=>{ const n={nc:1,s:.45}, B=(x0,x1,y0,y1,a,b,m='stair')=>box((x0+x1)/2,y0,k*(a+b)/2,x1-x0,y1-y0,b-a,m,n), r=.1775, D=11*r;
+      for(let i=0;i<11;i++){ B(.26*i-.01,.26*(i+1),-r*(i+1)-.30,-r*(i+1),0,w); B(2.86-.26*(i+1),2.87-.26*i,-D-r*(i+1)-.30,-D-r*(i+1),-w2,-.04) } B(2.86,L,-D-.16,-D,-w2,w);
+      B(-.03,L+.04,-4.2,-4.1,-w2,w); B(-.03,L+.04,-4.2,0,w,w+.04,'wall'); B(-.03,L+.04,-4.2,-.004,-w2-.04,-w2,'wall'); B(L,L+.04,-4.2,-.004,-w2,w,'wall'); B(-.05,-.01,-4.2,-.004,-w2,w,'wall'); B(0,2.86,-.2,-.004,-.05,0); B(0,2.86,-.21,-.2,-w2,0,'wall'); B(2.82,2.86,-.2,-.004,-w2,0);
+      const z=k*.09,q=[.02,.95-.05],e=[2.86,.95-D]; pipe([q[0],q[1],z],[e[0],e[1],z],.024,'rail'); for(let i=0;i<=3;i++){ const f=i/3,x=q[0]+(e[0]-q[0])*f,y=q[1]+(e[1]-q[1])*f; bar([x,y-.98,z],[x,y,z],.03,'rail') } for(const h of [.21,.43,.65]) pipe([q[0],q[1]-h,z],[e[0],e[1]-h,z],.008,'rail',6) }) }
+  // staircase 1: a flight up on the right, a flight down on the left
   { const x0=27.08,w=1.4,n=11; for(let i=0;i<n;i++) box(x0+w/2,0,10-.26*(i+.5),w,.1775*(i+1),.26,'stair',{s:.6,k:'b'}); box(27.02,1.8,6.53,3.0,.15,1.22,'stair',{nc:1,s:.5}); for(let i=0;i<n;i++){ G=i>3?1:0; box(26.25,1.95+.1775*i,7.14+.26*(i+.5),1.36,.1775,.28,'stair',{nc:1,s:.6}) } G=0; solid(26.27,8.6,1.5,2.9,0,1);
-    const R=(x,za,ya,zb,yb)=>{ pipe([x,ya+.95,za],[x,yb+.95,zb],.024,'rail'); for(let i=0;i<=3;i++){ const f=i/3,z=za+(zb-za)*f,y=ya+(yb-ya)*f; bar([x,y,z],[x,y+.95,z],.03,'rail') } for(const k of [.3,.52,.74]) pipe([x,ya+k,za],[x,yb+k,zb],.008,'rail',6) }; R(27.04,10,.1,7.3,1.95); G=1; R(26.92,8.2,2.68,10,3.8); G=0; pipe([25.55,.95,10.05],[27.04,.95,10.05],.024,'rail'); for(const x of [25.6,26.1,26.6,27.04]) bar([x,0,10.05],[x,.95,10.05],.03,'rail'); for(const y of [.3,.52,.74]) pipe([25.55,y,10.05],[27.04,y,10.05],.008,'rail',6); }
+    const R=(x,za,ya,zb,yb)=>{ pipe([x,ya+.95,za],[x,yb+.95,zb],.024,'rail'); for(let i=0;i<=3;i++){ const f=i/3,z=za+(zb-za)*f,y=ya+(yb-ya)*f; bar([x,y,z],[x,y+.95,z],.03,'rail') } for(const k of [.3,.52,.74]) pipe([x,ya+k,za],[x,yb+k,zb],.008,'rail',6) }; R(27.04,10,.1,7.3,1.95); G=1; R(26.92,8.2,2.68,10,3.8); G=0; down(27.05,10,Math.PI/2,-1,1.53,1.47,4.08); }
   // washroom corridor
   cwall(32.3,0,32.3,4.1,{f:TL,r:'wall'},[],{e:[1,0]}); cwall(32.3,4.1,32.3,5.74,{f:TL,r:WD},[{a:4.33,b:5.2,m:'creamD',hg:0,sd:1,o:1.45}],{e:[0,0]});
   cwall(32.3,5.74,32.3,7.89,{f:'dtile',r:WD},[{a:6.88,b:7.76,m:'creamD',hg:0,sd:-1,o:1.5,lv:1}],{e:[0,0]}); cwall(32.3,7.89,32.3,9.41,{f:'wall',r:WD},[{a:8.05,b:8.9,m:'creamD',hg:0,sd:1,o:1.5,sg:[['util',1.55,.42,.2,.13,-1]]}],{e:[0,0]}); cwall(32.3,9.41,32.3,12.83,{f:'wall',r:WD},[{a:9.56,b:10.42,m:'creamD',hg:0,sd:1,o:1.5,lever:1,sg:[['pantry',1.55,.42,.2,.13,-1]]}],{e:[0,1]});
@@ -296,7 +305,7 @@ export function build() {
   cwall(26.81,31.02,33.94,31.02,{f:'redW',r:'wall'},[{a:26.98,b:27.86,m:'brownD',fr:'brownD',hg:0,sd:1,o:1.62,sg:[['keep',1.02,.42,.52,.13,-1],['keep',1.02,.42,.52,.13,1]]},{a:28.75,b:29.2,h:2.25,open:1,fr:'frame'}]); at(28.975,31.02,0,()=>{ pane(.34,.03,2.16); solid(0,0,.45,.12,0,2.2); box(0,.02,0,.34,.05,.06,'frame',{nc:1}) });
   cwall(33.94,26.97,33.94,31.02,'wall',[],{sk:'r',e:[1,0]}); cwall(33.94,31.02,33.94,33.86,{f:'redW',r:'wall'},[],{sk:'r',e:[0,0]}); cwall(32.65,26.97,33.94,26.97,'wall',[{a:32.85,b:33.75,m:'creamD',fr:'creamD',hg:1,sd:-1,in:-.03,sg:[['fire',1.55,.42,.34,.12,1]]}],{}); wall(32.65,26.97,32.65,27.73); hose(33.3,27.48,Math.PI);
   { const n=11,x0=29.35; for(let i=0;i<n;i++){ box(x0+.26*(i+.5),0,28.53,.26,.1775*(i+1),1.4,'stair',{s:.6,k:'b'}); G=i>3?1:0; box(x0+.26*(n-i-.5),1.95+.1775*i,30.23,.28,.1775,1.36,'stair',{nc:1,s:.6}); G=0 } box(33.05,1.8,29.37,1.66,.15,3.16,'stair',{nc:1,s:.5}); solid(30.8,30.2,2.9,1.5,0,1);
-    const R=(z,xa,ya,xb,yb)=>{ pipe([xa,ya+.95,z],[xb,yb+.95,z],.024,'rail'); for(let i=0;i<=3;i++){ const f=i/3,x=xa+(xb-xa)*f,y=ya+(yb-ya)*f; bar([x,y,z],[x,y+.95,z],.03,'rail') } for(const k of [.3,.52,.74]) pipe([xa,ya+k,z],[xb,yb+k,z],.008,'rail',6) }; R(29.3,29.35,.1,32.15,1.95); G=1; R(29.5,31.2,2.68,29.35,3.8); G=0; pipe([29.3,.95,29.35],[29.3,.95,30.94],.024,'rail'); for(const z of [29.35,29.88,30.4,30.92]) bar([29.3,0,z],[29.3,.95,z],.03,'rail'); for(const y of [.3,.52,.74]) pipe([29.3,y,29.35],[29.3,y,30.94],.008,'rail',6) }
+    const R=(z,xa,ya,xb,yb)=>{ pipe([xa,ya+.95,z],[xb,yb+.95,z],.024,'rail'); for(let i=0;i<=3;i++){ const f=i/3,x=xa+(xb-xa)*f,y=ya+(yb-ya)*f; bar([x,y,z],[x,y+.95,z],.03,'rail') } for(const k of [.3,.52,.74]) pipe([xa,ya+k,z],[xb,yb+k,z],.008,'rail',6) }; R(29.3,29.35,.1,32.15,1.95); G=1; R(29.5,31.2,2.68,29.35,3.8); G=0; down(29.35,29.28,0,1,1.68,1.49,4.53) }
   at(0,27.672,Math.PI,()=>{ sign('evac',1.42,.002,.36,.25,-28.62); box(-28.24,1.50,.02,.13,.10,.03,'green2',{nc:1,s:9}); box(-28.13,1.51,.012,.09,.08,.012,'white',{nc:1,s:9}) }); at(0,27.79,0,()=>{ box(28.2,1.38,.02,.08,.16,.03,'black',{nc:1,s:9}); quad('ledB',[28.175,1.46,.036],[28.225,1.46,.036],[28.225,1.51,.036],[28.175,1.51,.036],[0,0,1],9) });
 
   // ---------------------------------------------------------------- partitions, traced from the videos
@@ -519,7 +528,7 @@ export function build() {
   for(const [x,z,p] of [[33.12,4.9,.8],[33.0,6.75,1.2],[33.0,9.6,1.2],[33.0,11.9,1.2],[35.5,6.8,1.2],[29.75,1.4,1.3],[29.75,3.2,1.3],[30.6,4.95,1.2],[31.3,2.1,.6],[35.65,1.3,1.3],[35.65,3.1,1.3],[35.0,4.95,1.2],[34.0,2.1,.6],[30.75,7.05,1.3],[31.7,6.75,1.2],[19.8,12.3,.0]]) if(p) dl(x,z,p);
   const tube=(x,y,z,a,l,m='tubeL',p=.8)=>at(x,z,a,()=>{ const g=G; box(0,y+.013,0,l+.06,.035,.05,'white',{nc:1,s:9}); pipe([-l/2,y,0],[l/2,y,0],.015,m,8); for(const s of [-1,1]) { const c=W([s*l/4,y-.03,0]); if(p) lamps.push([...c,p]) } G=g });
   tube(29.7,H-.05,11.1,Math.PI/2,1.2); tube(31.2,H-.05,11.5,Math.PI/2,1.2); tube(30.9,H-.05,8.75,0,.6,'tubeL',.6); tube(27.0,H+2.14,11.4,0,1.2,'tubeL',2.4); tube(27.4,H+2.14,6.6,0,1.2,'tubeL',1.2);
-  G=0; tube(29.9,2.32,31.105,0,1.2,'tubeL',1.6); tube(33.855,2.32,32.4,Math.PI/2,1.2,'tubeL',1.5); tube(42.335,2.35,4.2,Math.PI/2,1.2,'tubeL',1.1); tube(37.025,2.35,3.5,Math.PI/2,1.2,'tubeL',1.1); tube(39.2,2.4,7.725,0,1.2,'tubeL',1.1); tube(39.63,2.45,1.775,0,1.0,'tubeP',.25); tube(40.9,2.4,.165,0,1.2,'tubeL',.9); tube(28.495,1.85,3.6,Math.PI/2,1.1,'white',0); G=1;
+  G=0; tube(29.9,2.32,31.105,0,1.2,'tubeL',1.6); tube(33.855,2.32,32.4,Math.PI/2,1.2,'tubeL',1.5); tube(42.335,2.35,4.2,Math.PI/2,1.2,'tubeL',1.1); tube(37.025,2.35,3.5,Math.PI/2,1.2,'tubeL',1.1); tube(39.2,2.4,7.725,0,1.2,'tubeL',1.1); tube(39.63,2.45,1.775,0,1.0,'tubeP',.25); tube(40.9,2.4,.165,0,1.2,'tubeL',.9); G=1;
   tube(28.1,H+2.14,29.3,Math.PI/2,1.2,'tubeL',2.6); tube(33.1,H+2.14,29.3,Math.PI/2,1.2,'tubeL',1.6);
   { const x=15.84,z=13.75,y=H; box(x,y-.02,z,.70,.019,.70,'white',{nc:1,s:9}); box(x,y-.026,z,.50,.006,.50,'ac',{nc:1,s:9}); for(let i=0;i<13;i++) box(x,y-.030,z-.23+i*.038,.48,.005,.012,'grille',{nc:1,s:9}); for(const e of [-1,1]){ box(x+e*.30,y-.024,z,.045,.004,.46,'grille',{nc:1,s:9}); box(x,y-.024,z+e*.30,.46,.004,.045,'grille',{nc:1,s:9}) } }
   // exposed ducts and trays under the slab of the plant room
@@ -532,6 +541,29 @@ export function build() {
   // one light switch per zone, on clear wall beside the way in
   G=0; for(const [k,x,z,a] of [['lobby',22.7,6.63,-1.5708],['entry',17.35,12.89,0],['hall',17.9,17.07,0],['open',5.71,21.3,1.5708],['desk1',5.59,20.95,-1.5708],['desk2',5.59,21.6,-1.5708],['corner',7.537,29.51,0],['private1',12.387,29.51,0],['private2',12.927,29.51,0],['meeting',26.75,28.25,-1.5708],['theatre',28.03,25.45,1.5708],['desks',34.977,14.93,0],['side3',38.71,18.46,1.5708],['side2',38.71,18.65,1.5708],['side1',38.71,22.33,1.5708],['pantry',36.493,14.81,3.1416],['end1',37.55,31.16,0],['end2',37.86,31.16,0],['corridor',28.427,12.89,0],['wash',33.25,4.16,0],['server',16.9,15.42,-1.5708],['stair2',26.87,28.843,1.5708],['terrace2',26.87,32.13,1.5708],['ladies',30.63,4.04,3.1416],['gents',33.3,4.029,3.1416],['access',31.493,7.83,3.1416],['wpantry',31.307,9.47,0],['utility',32.24,9.25,-1.5708],['ahu',38.93,1.75,0],['elec',38.95,1.63,3.1416],['stair1',27.05,12.77,3.1416],['terrace',23.873,6.48,3.1416]])
     at(x,z,a,()=>{ const n=Q.length; box(0,1.22,.005,.086,.125,.010,'white',{nc:1,s:9,k:'r'}); box(0,1.246,.0125,.034,.072,.006,'trim',{nc:1,s:9,k:'r'}); switches.push([k,...W([0,1.28,.01]),n,Q.length]) });
+  // ---- terrace, after the owner's three pictures: acacia deck tiles and pebbles (floor shader), slats with a planted wall above, hanging chair, folding chairs
+  { const keepS=SEED; SEED=4711; G=0; const X=28.52, Z0=1.02, Z1=5.80;
+    // slatted lower part along both walls
+    box(X-.008,0,(Z0+Z1)/2,.016,1.12,Z1-Z0,'slatB',{nc:1,s:.4}); for(let z=Z0+.04;z<Z1-.02;z+=.068) box(X-.034,.02,z,.036,1.10,.044,'slat',{nc:1,s:1.2,k:'b'}); box(X-.034,1.12,(Z0+Z1)/2,.068,.028,Z1-Z0,'slat',{nc:1,s:.6});
+    box(27.0,0,5.792,3.0,1.12,.016,'slatB',{nc:1,s:.4}); for(let x=25.56;x<X-.06;x+=.068) box(x,.02,5.766,.044,1.10,.036,'slat',{nc:1,s:1.2,k:'b'}); box(27.0,1.12,5.766,3.0,.028,.068,'slat',{nc:1,s:.6});
+    // planted wall: a dark backing and patches of different leaves hanging over each other
+    box(X-.02,1.15,(Z0+Z1)/2,.04,H-1.155,Z1-Z0,'leafD',{nc:1,s:.3}); const ps=[...Array(26)].map((_,i)=>[Z0+rnd()*(Z1-Z0),1.15+rnd()*1.5,i%5]);
+    for(let i=0;i<1750;i++){ const z=Z0+.05+rnd()*(Z1-Z0-.10),y=1.20+rnd()*(H-1.30); let b=9,k=0; for(const [a,c,t] of ps){ const d=Math.hypot(a-z,(c-y)*1.3)+rnd()*.12; if(d<b){ b=d;k=t } } const q=[X-.04-rnd()*.05,y,z],az=Math.PI+(rnd()-.5)*2.5;
+      if(k===0) leafB(q,az,.35-rnd()*.9,.17+rnd()*.07,.10+rnd()*.04,rnd()<.5?'leaf':'leaf3',1.1,2); else if(k===1) leafB(q,az,.7-rnd()*.8,.26+rnd()*.10,.035,rnd()<.6?'leaf2':'leaf4',1.7,3); else if(k===2) leafB(q,az,.2-rnd()*.8,.12+rnd()*.05,.085,rnd()<.6?'leaf4':'leaf2',.9,2); else if(k===3) leafB(q,az,.5-rnd()*1.1,.20+rnd()*.08,.13,rnd()<.7?'leaf3':'leaf',1.2,2); else leafB(q,az,.9-rnd()*.6,.21+rnd()*.09,.05,rnd()<.5?'leaf':'leaf2',1.5,3) }
+    // hanging chair: woven shell open to the west, hung from the ceiling
+    at(27.62,3.05,-1.75,()=>{ const R=.52,cy0=1.06,P=(t,f)=>[Math.cos(f)*Math.sin(t)*R,cy0+Math.sin(f)*Math.sin(t)*R*1.12,-Math.cos(t)*R*.92], TM=2.02; for(let i=1;i<=11;i++){ const t=TM*i/11,n=22,w=i===11?.034:.011; for(let j=0;j<n;j++) bar(P(t,j/n*6.28318),P(t,(j+1)/n*6.28318),w,'rattan') } for(let j=0;j<26;j++) for(let i=0;i<8;i++) bar(P(TM*(i+.02)/8,j/26*6.28318+(i%2)*.0),P(TM*(i+1)/8,j/26*6.28318),.010,'rattan');
+      soft(0,.62,-.06,.66,.15,.58,.07,'canvas',{puff:.03}); at(0,-.30,0,()=>soft(0,.76,0,.56,.42,.15,.07,'canvas',{puff:.04})); at(.16,-.12,.45,()=>soft(0,.76,0,.34,.32,.12,.055,'cushion',{puff:.04}));
+      const top=P(Math.PI/2,Math.PI/2); bar(top,[0,top[1]+.16,0],.022,'rattan'); bar([0,top[1]+.16,0],[0,H,0],.016,'rope'); cyl(0,H-.022,0,.05,.022,'chrome',{n:16,nc:1}); solid(0,0,.95,.9,0,1) });
+    // jute rug
+    prism([...Array(36)].map((_,i)=>[26.45+.62*Math.cos(i/36*6.28318),3.75+.62*Math.sin(i/36*6.28318)]),0,.014,'jute',{nc:1,nb:1});
+    // folding chairs with canvas and a low slatted table
+    const fold=(x,z,a)=>at(x,z,a,()=>{ for(const s of [-1,1]){ bar([s*.27,.0,.23],[s*.27,.43,-.20],.030,'acacia'); bar([s*.24,.0,-.23],[s*.24,.43,.20],.030,'acacia'); bar([s*.27,.42,.21],[s*.27,.63,.21],.028,'acacia'); bar([s*.27,.42,-.22],[s*.27,.95,-.27],.028,'acacia'); box(s*.27,.63,-.01,.055,.022,.52,'acacia',{nc:1,s:9}); box(s*.255,.415,0,.03,.03,.46,'acacia',{nc:1,s:9}) } for(const z of [-.2,.2]) box(0,.03+.0,z,.50,.022,.022,'acacia',{nc:1,s:9}); box(0,.425,0,.50,.012,.42,'canvas',{nc:1}); box(0,.67,-.248,.55,.27,.014,'canvas',{nc:1}); soft(0,.438,.0,.46,.085,.43,.038,'canvas',{puff:.018}); for(const i of [-1,1]) for(const j of [-1,1]) soft(i*.10,.527,j*.10,.022,.010,.022,.004,'canvas'); solid(0,0,.58,.55,0,.9) });
+    fold(25.95,5.12,2.45); fold(27.72,5.10,-2.55); at(26.84,5.32,0,()=>{ for(let i=0;i<6;i++) box(-.225+i*.09,.40,0,.078,.022,.50,'acacia',{nc:1,s:9}); for(const s of [-1,1]){ box(0,.37,s*.21,.50,.03,.03,'acacia',{nc:1,s:9}); for(const t of [-1,1]) box(t*.22,0,s*.21,.035,.40,.035,'acacia',{nc:1,s:9}) } solid(0,0,.52,.52,0,.42) });
+    const potF=(x,y,z,f)=>{ turn(x,z,[[.052,y],[.075,y+.13],[.068,y+.13],[.06,y+.10]],'ceramic',18); for(let i=0;i<16;i++) leafB([x,y+.10,z],i*2.4,1.35-rnd()*.8,.15+rnd()*.06,.055,i%2?'leaf':'leaf2',1.0,2); if(f) for(let i=0;i<14;i++){ const a=i*2.4,r=.09*Math.sqrt(i/14),c=[x+Math.cos(a)*r,y+.27+rnd()*.06,z+Math.sin(a)*r]; for(let k=0;k<5;k++) leafB(c,k*1.2566+i,.35,.026,.024,f,.4,2) } }; potF(26.84,.422,5.36,'bk5');
+    // pots on the pebbles and in the corners
+    const rail=x=>7.34-(x-17.83)*7.34/12.27; for(const [x,h,k] of [[24.15,.55,2],[25.05,.72,2],[25.95,.66,2],[26.85,.95,1],[27.65,.70,2]]) plant(x,rail(x)+.42,h,k,'ceramic'); plant(28.16,1.55,2.05,0,'pot'); plant(25.05,6.18,1.05,2,'pot');
+    tube(27.0,-.38,5.965,0,1.2,'tubeL',1.5); tube(33.835,-.38,29.4,Math.PI/2,1.2,'tubeL',1.5);
+    G=1; for(const [x,z] of [[27.55,2.35],[27.55,4.55],[25.75,4.55],[24.15,5.35]]) dl(x,z,1.15); G=0; SEED=keepS }
   return {Q,glass,solids,lamps,signs,parts,switches};
 }
 
@@ -574,7 +606,7 @@ export const ROOMS = [ // id, name, rect for the plan, note, camera (x,z,look x,
   ['end2','End office 2',[37.7,31.1,42.5,34],'4.8 × 2.9 m',[38.1,32.1,41.6,33.3]],
   ['corridor','Service corridor',[22.09,12.83,33.94,14.77],'11.8 × 1.9 m, behind the theatre',[22.7,13.8,33.9,13.85]],
   ['wash','Washroom corridor',[32.3,4.1,33.94,12.83],'Pantry, utility, toilets and AHU room',[33.05,12.4,33.0,4.4],[33.94,5.78,36.94,7.81]],
-  ['server','Server room',[14.8,11.73,17.0,15.6],'2.0 × 3.8 m, set back from reception',[15.72,15.35,15.84,12.2]],
+  ['server','Server room',[14.8,11.73,17.0,15.6],'2.0 × 3.8 m, with the CCTV monitor',[15.5,15.25,16.8,12.95]],
   ['stair2','Staircase 2',[26.81,27.73,33.94,31.02],'Fire stair off the main passage',[27.5,29.4,31,29.2]],
   ['terrace2','Red terrace',[26.81,31.02,33.94,34],'Louvred terrace behind staircase 2',[27.7,32.2,32,32.9]],
   ['ladies','Ladies',[28.58,.05,32.3,5.74],'4 cubicles, 3 basins',[29.9,5.25,29.5,.5]],
@@ -585,6 +617,6 @@ export const ROOMS = [ // id, name, rect for the plan, note, camera (x,z,look x,
   ['ahu','AHU room',[36.94,1.69,42.5,7.81],'5.4 × 6.0 m, no false ceiling',[37.9,7.1,41.2,1.9]],
   ['elec','Electrical room',[36.94,.05,42.5,1.69],'5.4 × 1.5 m',[41.0,.95,37.2,.8]],
   ['stair1','Staircase 1',[25.46,5.86,28.58,12.83],'Fire stair',[26.4,12.2,27.6,7.5]],
-  ['terrace','Terrace',[22.76,0,28.58,6.54],'Open terrace beside the lifts',[23.5,5.75,28.3,3.4]]];
+  ['terrace','Terrace',[22.76,0,28.58,6.54],'Deck, planted wall and seating beside the lifts',[23.55,5.55,28.2,3.3]]];
 // lights are switched per zone; the open-plan rooms share one
 export const ZONE = r => ['reception','waiting','passage','nook'].includes(r)?'hall':r;
