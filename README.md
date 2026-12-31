@@ -34,9 +34,11 @@ Visitors need internet access to `cdn.jsdelivr.net` (three.js 0.170.0) and Googl
 ## Controls
 
 - Overview: drag to turn, scroll or pinch to zoom, pick a room label to step inside
-- Walk: drag to look, W A S D or arrow keys to move, Shift to run, or tap the floor
-- Phones and tablets: push the stick at the bottom left to walk, drag anywhere else to look. Run and torch buttons are by the mini map
+- Walk: drag to look, W A S D or arrow keys to move, Shift to run, Space to jump, or tap the floor
+- Phones and tablets: push the stick at the bottom left to walk, drag anywhere else to look. Jump, run and torch buttons are by the mini map
 - Doors, cabinets, lights, switches and the CCTV monitor: look at one until the centre dot becomes a hand, then press E, click or tap
+- Chairs and sofas: look at one and press E to sit. E, Space or a walk key stands up
+- V switches between behind the character and first person
 - F is the torch, L the lights of the room, H hides the controls
 - Top left: room list. Top right: menu with views, day and evening, lights, doors, torch, hide and about. Bottom right: mini map
 - CCTV: use the monitor in the server room or the menu. Move, turn, add or remove cameras on the map and set the lens angle. Changes are kept in that browser only
@@ -50,6 +52,7 @@ Visitors need internet access to `cdn.jsdelivr.net` (three.js 0.170.0) and Googl
 | `index.html` | Page, styles and interface |
 | `middleware.js` | Password gate on Vercel |
 | `viewer.js` | Rendering, camera, walking, tour |
+| `player.glb` | The player character with its skeleton. The moves are made in `viewer.js` |
 | `scene.js` | Geometry, materials and the room list, in metres |
 | `light-*` | Precomputed lighting for the geometry in `scene.js` |
 | `tex-*` | Surface textures |
